@@ -1,0 +1,133 @@
+// Jeu en ligne : salles, parties, coups et temps réel (Supabase).
+// Toutes les règles sont revérifiées par le serveur (fonctions create_room, join_room, new_game, play_move).
+import { supabase, ensureSession } from './supabase';
+import { WIN_LINES, type Point } from '../engine/board';
+import type { Cell, GameState, Player } from '../engine/game';
+
+export type RoomRow = {
+  id: string;
+  room_code: string;
+  host_id: string;
+  guest_id: string | null;
+  status: 'waiting' | 'playing' | 'finished';
+};
+
+export type GameRow = {
+  id: string;
+  room_id: string;
+  current_turn: 1 | 2;
+  board_state: { board: string; placed: [number, number]; moves: number; seen?: string[] };
+  game_status: 'playing' | 'won' | 'draw';
+  winner_id: string | null;
+  updated_at: string;
+};
+
+export async function createRoom(): Promise<RoomRow> {
+  await ensureSession();
+  const { data: code, error } = await supabase.rpc('create_room');
+  if (error) throw error;
+  const { data, error: e2 } = await supabase.from('rooms').select('*').eq('room_code', code).single();
+  if (e2) throw e2;
+  return data as RoomRow;
+}
+
+/** Rejoint une salle (invité). Renvoie la salle. */
+export async function joinRoom(code: string): Promise<RoomRow> {
+  await ensureSession();
+  const { data, error } = await supabase.rpc('join_room', { p_code: code });
+  if (error) throw error;
+  // Le serveur renvoie null pour tout code refusé (il ne dit pas si le code existe).
+  if (!data) throw new Error('Code invalide ou salle indisponible.');
+  return getRoomByCode(code);
+}
+
+export async function getRoomByCode(code: string): Promise<RoomRow> {
+  const { data, error } = await supabase.from('rooms').select('*').eq('room_code', code.toUpperCase()).single();
+  if (error) throw error;
+  return data as RoomRow;
+}
+
+/** Toutes les parties de la salle, de la plus ancienne à la plus récente. */
+export async function listGames(roomId: string): Promise<GameRow[]> {
+  const { data, error } = await supabase
+    .from('games').select('*').eq('room_id', roomId).order('updated_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as GameRow[];
+}
+
+export async function newGame(roomId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('new_game', { p_room: roomId });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function playMove(gameId: string, from: Point | null, to: Point): Promise<void> {
+  const { error } = await supabase.rpc('play_move', { p_game: gameId, p_from: from, p_to: to });
+  if (error) throw error;
+}
+
+/**
+ * Écoute en direct la salle et ses parties. Signale aussi la présence de l'adversaire.
+ * Renvoie une fonction pour arrêter l'écoute.
+ */
+export function watchRoom(
+  room: RoomRow,
+  myId: string,
+  on: {
+    room?: (r: RoomRow) => void;
+    game?: (g: GameRow) => void;
+    presence?: (opponentOnline: boolean) => void;
+    reconnected?: () => void;
+  },
+) {
+  // Canal PRIVÉ : Supabase vérifie que l'on est bien un des 2 joueurs de la salle (voir 003_securite.sql).
+  const ch = supabase.channel(`room:${room.id}`, { config: { private: true, presence: { key: myId } } });
+
+  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `room_id=eq.${room.id}` },
+    (p: any) => { if (p.new && p.new.id) on.game?.(p.new as GameRow); });
+  ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` },
+    (p: any) => { if (p.new) on.room?.(p.new as RoomRow); });
+  ch.on('presence', { event: 'sync' }, () => {
+    const ids = Object.keys(ch.presenceState());
+    on.presence?.(ids.some((k) => k !== myId));
+  });
+
+  let closed = false;
+  // Le canal privé a besoin du jeton de session avant l'abonnement.
+  Promise.resolve(supabase.realtime.setAuth?.())
+    .catch(() => {})
+    .then(() => {
+      if (closed) return;
+      ch.subscribe(async (status: string) => {
+        if (status === 'SUBSCRIBED') {
+          await ch.track({ at: Date.now() });
+          on.reconnected?.(); // (re)connexion : on recharge l'état depuis le serveur
+        }
+      });
+    });
+
+  return () => { closed = true; supabase.removeChannel(ch); };
+}
+
+/** Convertit une partie du serveur en état utilisable par le plateau. */
+export function toGameState(g: GameRow, room: RoomRow): GameState {
+  const bs = g.board_state;
+  const board: Cell[] = bs.board.split('').map((c) => (c === '1' ? 1 : c === '2' ? 2 : null));
+  const placed = { 1: bs.placed[0], 2: bs.placed[1] } as Record<Player, number>;
+  const winner: Player | null =
+    g.game_status === 'won' && g.winner_id ? (g.winner_id === room.host_id ? 1 : 2) : null;
+  const winLine = winner ? (WIN_LINES.find((l) => l.every((i) => board[i] === winner)) ?? null) : null;
+  const seenRepeat = g.game_status === 'draw' && bs.moves < 30;
+  return {
+    board,
+    turn: g.current_turn,
+    placed,
+    phase: placed[1] >= 3 && placed[2] >= 3 ? 'movement' : 'placement',
+    status: g.game_status,
+    winner,
+    winLine: winLine ? [...winLine] : null,
+    reason: g.game_status === 'won' ? 'alignment' : g.game_status === 'draw' ? (seenRepeat ? 'repetition' : 'max-moves') : null,
+    moveCount: bs.moves,
+    history: {},
+  };
+}

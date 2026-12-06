@@ -1,0 +1,55 @@
+// Commandes de musique toujours visibles pendant la partie.
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useMusic } from '../hooks/useMusic';
+import { togglePlayPause, next } from '../audio/backgroundMusic';
+import { updateSettings } from '../store/settings';
+import { Icon, type IconName } from './Icon';
+import { colors, radius } from '../constants/theme';
+
+export function MusicControls() {
+  const m = useMusic();
+
+  return (
+    <View style={s.bar}>
+      <View style={s.info}>
+        <Text style={s.title} numberOfLines={1}>{m.current ? m.current.title : 'Musique'}</Text>
+        <Text style={s.sub}>{m.current ? m.current.artist : m.enabled ? 'À l’arrêt' : 'Coupée'}</Text>
+      </View>
+      <Btn icon="minus" onPress={() => updateSettings({ musicVolume: m.volume - 0.1 })} label="Baisser le volume" />
+      <Text style={s.vol}>{Math.round(m.volume * 100)}</Text>
+      <Btn icon="plus" onPress={() => updateSettings({ musicVolume: m.volume + 0.1 })} label="Monter le volume" />
+      <Btn icon={m.playing ? 'pause' : 'play'} onPress={togglePlayPause} label={m.playing ? 'Pause' : 'Lecture'} main />
+      <Btn icon="next" onPress={next} label="Titre suivant" />
+    </View>
+  );
+}
+
+function Btn({ icon, onPress, label, main }: { icon: IconName; onPress: () => void; label: string; main?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityLabel={label}
+      style={({ pressed }) => [s.btn, main && s.main, pressed && { opacity: 0.7 }]}
+    >
+      <Icon name={icon} size={main ? 18 : 14} color={main ? '#fff' : colors.text} />
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  bar: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: colors.card, borderRadius: radius, paddingVertical: 8, paddingHorizontal: 12,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  info: { flex: 1, marginRight: 4 },
+  title: { fontSize: 14, fontWeight: '700', color: colors.text },
+  sub: { fontSize: 12, color: colors.muted },
+  vol: { width: 26, textAlign: 'center', fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  btn: {
+    width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#F1E9DA',
+  },
+  main: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary },
+});

@@ -1,0 +1,198 @@
+// Plateau interactif : lignes en SVG, pions animés (ils glissent d'un point à l'autre),
+// et une couche de zones tactiles par-dessus.
+import { useEffect, useRef, useState } from 'react';
+import { View, Pressable, Animated, StyleSheet, type LayoutChangeEvent } from 'react-native';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import { COORDS, EDGES, POINTS, type Point } from '../engine/board';
+import type { Cell, Player } from '../engine/game';
+import { colors } from '../constants/theme';
+
+export const PLAYER_COLORS: Record<Player, { fill: string; border: string }> = {
+  1: { fill: '#1D1D1F', border: '#000000' },   // noir
+  2: { fill: '#F3E2BF', border: '#B08A4E' },   // bois clair
+};
+
+type Props = {
+  board: Cell[];
+  ids: (number | null)[];   // identité de chaque pion, pour l'animation de glissement
+  selected: Point | null;
+  targets: Point[];
+  winLine: Point[] | null;
+  hint?: Point | null;                          // point conseillé (bouton indice)
+  last?: { from: Point | null; to: Point } | null; // dernier coup joué
+  disabled?: boolean;
+  onPressPoint: (p: Point) => void;
+};
+
+export function Board({ board, ids, selected, targets, winLine, hint = null, last = null, disabled, onPressPoint }: Props) {
+  const [size, setSize] = useState(0);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setSize(Math.floor(Math.min(width, height, 680)));
+  };
+
+  const pad = size * 0.13;
+  const step = (size - 2 * pad) / 2;
+  const pos = (p: Point) => ({ x: pad + COORDS[p].x * step, y: pad + COORDS[p].y * step });
+  const piece = size * 0.15;
+  const dot = size * 0.055;
+  const onWin = (p: Point) => !!winLine?.includes(p);
+
+  // Liste des pions présents : id -> point
+  const pieces = POINTS.filter((p) => board[p] !== null && ids[p] !== null).map((p) => ({
+    id: ids[p] as number,
+    point: p,
+    player: board[p] as Player,
+  }));
+
+  return (
+    <View style={s.outer} onLayout={onLayout}>
+      {size > 0 && (
+        <View style={{ width: size, height: size }}>
+          <Svg width={size} height={size}>
+            <Rect x={0} y={0} width={size} height={size} rx={size * 0.04} fill="#F2A541" />
+            <Rect x={pad} y={pad} width={step * 2} height={step * 2} fill="#9A5B2E" stroke="#5A3218" strokeWidth={size * 0.012} />
+            {EDGES.map(([a, b]) => {
+              const A = pos(a), B = pos(b);
+              const win = onWin(a) && onWin(b);
+              return (
+                <Line
+                  key={`${a}-${b}`}
+                  x1={A.x} y1={A.y} x2={B.x} y2={B.y}
+                  stroke={win ? '#FFE066' : '#3B1F0D'}
+                  strokeWidth={win ? size * 0.022 : size * 0.01}
+                  strokeLinecap="round"
+                />
+              );
+            })}
+            {/* Dernier coup : cercle discret au départ et sous le pion arrivé */}
+            {last?.from != null && (
+              <Circle cx={pos(last.from).x} cy={pos(last.from).y} r={piece * 0.42}
+                fill="none" stroke="#F3D9A4" strokeOpacity={0.7} strokeWidth={size * 0.006} strokeDasharray={`${size * 0.012},${size * 0.012}`} />
+            )}
+            {last && (
+              <Circle cx={pos(last.to).x} cy={pos(last.to).y} r={piece * 0.66}
+                fill="#FFE9B0" fillOpacity={0.28} />
+            )}
+          </Svg>
+
+          {/* Points vides et destinations possibles */}
+          {POINTS.map((p) => {
+            if (board[p] !== null) return null;
+            const { x, y } = pos(p);
+            const t = targets.includes(p) || hint === p;
+            const d = t ? dot * 1.9 : dot;
+            return (
+              <View
+                key={`dot-${p}`}
+                pointerEvents="none"
+                style={{
+                  position: 'absolute', left: x - d / 2, top: y - d / 2, width: d, height: d, borderRadius: d / 2,
+                  backgroundColor: hint === p ? '#FFE066' : t ? '#7BE07B' : '#2A1608',
+                  borderWidth: t ? 3 : 0, borderColor: hint === p ? '#B8860B' : '#2E7D32',
+                }}
+              />
+            );
+          })}
+
+          {/* Pions */}
+          {pieces.map((pc) => (
+            <PieceView
+              key={pc.id}
+              player={pc.player}
+              size={piece}
+              at={pos(pc.point)}
+              selected={selected === pc.point}
+              win={onWin(pc.point)}
+              boardSize={size}
+            />
+          ))}
+
+          {/* Zones tactiles */}
+          {POINTS.map((p) => {
+            const { x, y } = pos(p);
+            const hit = piece * 1.25;
+            const owner = board[p];
+            return (
+              <Pressable
+                key={`hit-${p}`}
+                disabled={disabled}
+                onPress={() => onPressPoint(p)}
+                accessibilityRole="button"
+                accessibilityLabel={`Point ${p + 1}${owner ? `, pion ${owner === 1 ? 'noir' : 'bois'}` : ', libre'}`}
+                style={[s.hit, { left: x - hit / 2, top: y - hit / 2, width: hit, height: hit, borderRadius: hit / 2 }]}
+              />
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+type PieceProps = {
+  player: Player;
+  size: number;
+  at: { x: number; y: number };
+  selected: boolean;
+  win: boolean;
+  boardSize: number;
+};
+
+function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
+  const xy = useRef(new Animated.ValueXY({ x: at.x - size / 2, y: at.y - size / 2 })).current;
+  const scale = useRef(new Animated.Value(0.3)).current;
+  const lastBoard = useRef(boardSize);
+
+  // Apparition
+  useEffect(() => {
+    Animated.spring(scale, { toValue: 1, friction: 5, useNativeDriver: true }).start();
+  }, [scale]);
+
+  // Glissement vers le nouveau point (saut direct si le plateau a changé de taille)
+  useEffect(() => {
+    const to = { x: at.x - size / 2, y: at.y - size / 2 };
+    if (lastBoard.current !== boardSize) {
+      lastBoard.current = boardSize;
+      xy.setValue(to);
+      return;
+    }
+    Animated.spring(xy, { toValue: to, friction: 7, tension: 70, useNativeDriver: true }).start();
+  }, [at.x, at.y, size, boardSize, xy]);
+
+  useEffect(() => {
+    if (win) {
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(scale, { toValue: 1.12, duration: 420, useNativeDriver: true }),
+          Animated.timing(scale, { toValue: 1, duration: 420, useNativeDriver: true }),
+        ]),
+      );
+      loop.start();
+      return () => loop.stop();
+    }
+    Animated.spring(scale, { toValue: selected ? 1.15 : 1, friction: 5, useNativeDriver: true }).start();
+  }, [selected, win, scale]);
+
+  const c = PLAYER_COLORS[player];
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute', left: 0, top: 0,
+        width: size, height: size, borderRadius: size / 2,
+        backgroundColor: c.fill,
+        borderWidth: win || selected ? 4 : 2,
+        borderColor: win ? '#FFE066' : selected ? colors.secondary : c.border,
+        transform: [{ translateX: xy.x }, { translateY: xy.y }, { scale }],
+        shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 3 },
+        elevation: 5,
+      }}
+    />
+  );
+}
+
+const s = StyleSheet.create({
+  outer: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%' },
+  hit: { position: 'absolute' },
+});
