@@ -43,14 +43,12 @@ Noms des joueurs, réglages du son, vibrations, historique des 100 derniers matc
 Musique Himra : usage test uniquement tant que l'autorisation du label n'est pas obtenue.
 
 ## Règles appliquées
-Plateau : 9 points reliés par le carré, la croix et les 2 diagonales.
-1. Chaque joueur a 3 pions (Noir et Bois). On les pose à tour de rôle.
-2. Le tout premier pion ne peut pas aller au centre.
-3. Quand les 6 pions sont posés, on déplace un pion vers un point voisin libre, le long d'une ligne.
-4. Le premier qui aligne ses 3 pions (ligne, colonne ou diagonale) gagne.
-5. Match nul 0-0 si la partie tourne en rond (une position revient), après 30 déplacements, ou avec le bouton « Match nul ».
-6. Après un match nul, la partie suivante démarre toute seule.
-Tout se règle dans `src/engine/game.ts` (objet RULES).
+1. Chaque joueur possède 3 pions.
+2. Les joueurs placent leurs pions alternativement sur le plateau.
+3. Le premier joueur qui aligne ses 3 pions gagne immédiatement.
+4. Si les 6 pions sont posés sans alignement : match nul.
+5. Aucune phase de déplacement.
+Réglages dans `src/engine/game.ts` (RULES) et côté serveur dans `supabase/004_regles.sql`.
 
 ## Publier la version Web sur GitHub Pages
 1. Double-cliquer sur **PUBLIER_WEB.bat** et taper le nom du dépôt GitHub (ex. `carreau-chinois`).
@@ -66,7 +64,7 @@ Autre option : Vercel (`vercel.json` est prêt).
 
 ## Multijoueur en ligne (Supabase)
 Projet : `https://lbekkewfpdktriirloga.supabase.co` (clé publique dans `.env` et `src/services/supabase.ts`).
-1. SQL Editor, dans l'ordre : `supabase/schema.sql`, `supabase/002_parties.sql`, **`supabase/003_securite.sql`** → Run.
+1. SQL Editor, dans l'ordre : `schema.sql`, `002_parties.sql`, `003_securite.sql`, **`004_regles.sql`** → Run.
 2. Authentication > Sign In / Providers : **Anonymous sign-ins** activé (jeu en invité).
 3. Créer une salle sur un appareil, rejoindre avec le code sur l'autre.
 Le serveur vérifie chaque coup. Si un joueur perd le réseau, la partie reprend à son retour.

@@ -171,6 +171,7 @@ export default function Game() {
     : state.winner ? `${names[state.winner]} gagne` : '';
   const resultWhy =
     state.reason === 'alignment' ? 'Trois pions alignés.'
+    : state.reason === 'full' ? 'Les 6 pions sont posés, personne n’a aligné.'
     : state.reason === 'blocked' ? (state.status === 'draw' ? `${names[state.turn]} ne peut plus bouger.` : 'L’adversaire est bloqué.')
     : state.reason === 'repetition' ? 'Ça tourne en rond, personne ne peut gagner.'
     : state.reason === 'agreed' ? 'Nul accepté.'
@@ -216,10 +217,8 @@ export default function Game() {
       {!isOnline && started && state.status === 'playing' && (
         <View style={s.tools}>
           <Btn title="Annuler" variant="outline" disabled={!canUndo} onPress={undo} style={s.tool} />
-          {isAI ? (
+          {isAI && (
             <Btn title="Indice" variant="outline" disabled={!humanTurn} onPress={showHint} style={s.tool} />
-          ) : (
-            <Btn title="Nul 0-0" variant="outline" disabled={state.phase !== 'movement'} onPress={draw} style={s.tool} />
           )}
         </View>
       )}
@@ -283,7 +282,7 @@ export default function Game() {
                     ? online.loading ? 'Connexion…' : 'En attente de ton adversaire…'
                     : isOnline
                       ? `Ton adversaire est là. Tu joues les pions ${online.me === 1 ? 'noirs' : 'bois'}.`
-                      : 'On pose ses 3 pions chacun son tour, ensuite on les fait glisser sur les lignes. Trois pions alignés, c’est gagné.'}
+                      : 'Chacun pose ses 3 pions à son tour. Trois pions alignés, c’est gagné. Sinon, match nul.'}
                 </Text>
                 <Btn title="Commencer" disabled={isOnline && !online.ready} onPress={start} />
               </>

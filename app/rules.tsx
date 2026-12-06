@@ -16,27 +16,24 @@ const STEPS: {
   text: string;
   board: Cell[];
   targets?: Point[];
-  selected?: Point;
   win?: Point[];
 }[] = [
   {
     title: '1. On pose',
-    text: 'Chacun pose ses 3 pions, un par un, sur un point libre. Le tout premier pion ne peut pas aller au centre.',
+    text: 'Chaque joueur possède 3 pions. On les pose chacun son tour sur un point libre du plateau.',
     board: B('N...B..N.'),
     targets: [1, 2, 3, 5, 6, 8],
   },
   {
-    title: '2. On déplace',
-    text: 'Une fois les 6 pions posés, on fait glisser un pion vers un point voisin libre, en suivant une ligne. On ne saute jamais.',
-    board: B('NB.BN.NB.'),
-    selected: 4,
-    targets: [2, 5, 8],
+    title: '2. On aligne',
+    text: 'Le premier qui aligne ses 3 pions sur une ligne, une colonne ou une diagonale gagne immédiatement.',
+    board: B('B.NBN.N..'),
+    win: [2, 4, 6],
   },
   {
-    title: '3. On aligne',
-    text: 'Trois pions sur une même ligne, colonne ou diagonale : la partie est gagnée.',
-    board: B('B.NBN.NB.'),
-    win: [2, 4, 6],
+    title: '3. Sinon, match nul',
+    text: 'Si les 6 pions sont posés et que personne n’a aligné les siens, c’est match nul. On ne déplace jamais les pions.',
+    board: B('NBN.B.BN.'),
   },
 ];
 
@@ -51,7 +48,7 @@ export default function Rules() {
             <Board
               board={st.board}
               ids={st.board.map((c, i) => (c ? IDS[i] : null))}
-              selected={st.selected ?? null}
+              selected={null}
               targets={st.targets ?? []}
               winLine={st.win ?? null}
               disabled
@@ -62,11 +59,7 @@ export default function Rules() {
       ))}
 
       <View style={s.card}>
-        <Text style={s.title}>Match nul</Text>
-        <Text style={s.text}>
-          Si la partie tourne en rond, après 30 déplacements, ou si les deux joueurs l’acceptent : 0-0, et on passe à la suivante.
-        </Text>
-        <Text style={[s.title, { marginTop: 12 }]}>Un match</Text>
+        <Text style={s.title}>Un match</Text>
         <Text style={s.text}>10 parties. On compte les victoires, les nuls et les défaites. Celui qui a le plus de victoires remporte le match.</Text>
       </View>
 

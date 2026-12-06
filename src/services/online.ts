@@ -117,7 +117,7 @@ export function toGameState(g: GameRow, room: RoomRow): GameState {
   const winner: Player | null =
     g.game_status === 'won' && g.winner_id ? (g.winner_id === room.host_id ? 1 : 2) : null;
   const winLine = winner ? (WIN_LINES.find((l) => l.every((i) => board[i] === winner)) ?? null) : null;
-  const seenRepeat = g.game_status === 'draw' && bs.moves < 30;
+  const allPlaced = bs.placed[0] >= 3 && bs.placed[1] >= 3;
   return {
     board,
     turn: g.current_turn,
@@ -126,7 +126,7 @@ export function toGameState(g: GameRow, room: RoomRow): GameState {
     status: g.game_status,
     winner,
     winLine: winLine ? [...winLine] : null,
-    reason: g.game_status === 'won' ? 'alignment' : g.game_status === 'draw' ? (seenRepeat ? 'repetition' : 'max-moves') : null,
+    reason: g.game_status === 'won' ? 'alignment' : g.game_status === 'draw' ? (allPlaced ? 'full' : 'max-moves') : null,
     moveCount: bs.moves,
     history: {},
   };

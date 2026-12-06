@@ -1,14 +1,12 @@
 // Moteur du Carreau chinois, indépendant de l'interface (cahier des charges §11, phase 3).
 //
-// Règles appliquées (modifiables dans RULES) :
-// 1. Chaque joueur a 3 pions. Le plateau est vide au départ.
-// 2. Phase de pose : les joueurs posent leurs pions à tour de rôle sur un point libre.
-// 3. Phase de déplacement : quand tous les pions sont posés, on déplace un de ses pions
-//    vers un point voisin libre, en suivant une ligne.
-// 4. Victoire : aligner ses 3 pions sur une des 8 lignes (pendant la pose ou le déplacement).
-// 5. Si le joueur qui doit jouer n'a aucun déplacement possible : match nul, personne ne marque.
-// 6. Match nul si la partie tourne en rond (position déjà vue), après 30 déplacements,
-//    ou si les deux joueurs l'acceptent.
+// Règles officielles du projet :
+// 1. Chaque joueur possède 3 pions.
+// 2. Les joueurs placent leurs pions alternativement sur le plateau.
+// 3. Le premier joueur qui aligne ses 3 pions gagne immédiatement.
+// 4. Si les deux joueurs ont placé leurs 3 pions sans alignement : match nul.
+// 5. Il n'y a aucune phase de déplacement après le placement.
+// (Le code de la phase de déplacement est gardé, désactivé par RULES.movementPhase.)
 import { NEIGHBORS, POINTS, WIN_LINES, type Point } from './board';
 
 export type Player = 1 | 2;
@@ -16,8 +14,10 @@ export type Cell = Player | null;
 
 export const RULES = {
   piecesPerPlayer: 3,
-  /** Interdire le centre pour le tout premier pion posé (évite un avantage trop fort). */
-  noCenterOnFirstPlacement: true,
+  /** Phase de déplacement après la pose. Désactivée : la partie s'arrête quand les 6 pions sont posés. */
+  movementPhase: false,
+  /** Interdire le centre pour le tout premier pion posé. Désactivé (pas dans les règles). */
+  noCenterOnFirstPlacement: false,
   /** Si true, le joueur bloqué perd. Si false (règle choisie) : match nul 0-0, on passe à la partie suivante. */
   blockedPlayerLoses: false,
   /** Une position qui revient = la partie tourne en rond : match nul. */
@@ -40,7 +40,7 @@ export type GameState = {
   status: Status;
   winner: Player | null;
   winLine: Point[] | null;
-  reason: 'alignment' | 'blocked' | 'repetition' | 'max-moves' | 'agreed' | null;
+  reason: 'alignment' | 'full' | 'blocked' | 'repetition' | 'max-moves' | 'agreed' | null;
   moveCount: number;          // déplacements joués (phase 2)
   history: Record<string, number>; // positions vues -> nombre de fois
 };
@@ -127,6 +127,9 @@ export function applyMove(s: GameState, m: Move): GameState {
   // 1. Alignement
   const line = findLine(board, s.turn);
   if (line) return { ...next, status: 'won', winner: s.turn, winLine: line, reason: 'alignment' };
+
+  // Tous les pions posés sans alignement : match nul (pas de phase de déplacement).
+  if (phase === 'movement' && !RULES.movementPhase) return { ...next, status: 'draw', reason: 'full' };
 
   // 2. Répétition (phase de déplacement seulement)
   if (phase === 'movement') {
