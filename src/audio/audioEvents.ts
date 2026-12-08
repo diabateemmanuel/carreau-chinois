@@ -21,14 +21,18 @@ export function onPlayerJoined(gameId: string) {
   });
 }
 
-/** Résultat officiellement confirmé. localPlayerId = joueur sur cet appareil. */
-export function onGameOver(gameId: string, localPlayerId: string, loserId: string | null) {
+/**
+ * Résultat officiellement confirmé. localPlayerId = joueur sur cet appareil.
+ * La musique continue entre les parties d'un match (enchaînement rapide) ;
+ * elle s'arrête seulement à la fin du match (matchEnd).
+ */
+export function onGameOver(gameId: string, localPlayerId: string, loserId: string | null, matchEnd = false) {
   once(gameId, 'end', () => {
-    stopMusic();
+    if (matchEnd) stopMusic();
     playEffect('gameOver');
     if (loserId && loserId === localPlayerId) {
-      // Son provocateur uniquement chez le perdant, après le son de fin.
-      setTimeout(() => playEffect('loserTaunt'), 3300);
+      // Son provocateur uniquement chez le perdant, juste après le son de fin.
+      setTimeout(() => playEffect('loserTaunt'), 1400);
     }
   });
 }

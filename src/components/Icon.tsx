@@ -1,6 +1,6 @@
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect, Line } from 'react-native-svg';
 
-export type IconName = 'play' | 'pause' | 'next' | 'minus' | 'plus';
+export type IconName = 'play' | 'pause' | 'next' | 'minus' | 'plus' | 'mic' | 'micOff' | 'speaker' | 'speakerOff';
 
 export function Icon({ name, size = 18, color = '#fff' }: { name: IconName; size?: number; color?: string }) {
   return (
@@ -16,6 +16,24 @@ export function Icon({ name, size = 18, color = '#fff' }: { name: IconName; size
         <>
           <Path d="M4 5.2v13.6a.9.9 0 0 0 1.4.75L15 12.75a.9.9 0 0 0 0-1.5L5.4 4.45A.9.9 0 0 0 4 5.2z" fill={color} />
           <Rect x={16.5} y={4.5} width={3.5} height={15} rx={1} fill={color} />
+        </>
+      )}
+      {(name === 'mic' || name === 'micOff') && (
+        <>
+          <Rect x={9} y={3} width={6} height={11} rx={3} fill={color} />
+          <Path d="M6 11a6 6 0 0 0 12 0" stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
+          <Rect x={11} y={17} width={2} height={4} rx={1} fill={color} />
+          {name === 'micOff' && <Line x1={4} y1={3} x2={20} y2={21} stroke={color} strokeWidth={2.2} strokeLinecap="round" />}
+        </>
+      )}
+      {(name === 'speaker' || name === 'speakerOff') && (
+        <>
+          <Path d="M4 9h4l5-4v14l-5-4H4z" fill={color} />
+          {name === 'speaker' ? (
+            <Path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
+          ) : (
+            <Path d="M16 9l5 6M21 9l-5 6" stroke={color} strokeWidth={2} strokeLinecap="round" />
+          )}
         </>
       )}
       {name === 'minus' && <Rect x={4} y={10.5} width={16} height={3} rx={1.5} fill={color} />}

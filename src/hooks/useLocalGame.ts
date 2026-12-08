@@ -77,7 +77,7 @@ export function useLocalGame(opts: { ai?: Level | null; active?: boolean } = {})
     const t = setTimeout(() => {
       play(state, ids, last, chooseMove(state, aiLevel));
       setThinking(false);
-    }, 650);
+    }, 380);
     return () => { clearTimeout(t); setThinking(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, aiLevel, opts.active, play]);

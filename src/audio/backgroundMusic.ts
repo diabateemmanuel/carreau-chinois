@@ -50,6 +50,11 @@ function loadTrack(i: number) {
 /** Démarre la playlist (à appeler au début de la partie, après une action du joueur sur le Web). */
 export function startMusic() {
   if (!state.enabled) return;
+  // Déjà chargée : on ne recharge pas le fichier (démarrage instantané).
+  if (player && state.current) {
+    if (!state.playing) { player.play(); emit({ playing: true }); }
+    return;
+  }
   order = shuffledOrder();
   index = 0;
   loadTrack(index);

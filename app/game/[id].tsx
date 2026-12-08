@@ -2,10 +2,11 @@
 // id "local" = 2 joueurs sur le même appareil, id "ai" = contre l'ordinateur (?level=facile|moyen|difficile).
 // Tout autre id = code d'une salle en ligne (Supabase, temps réel).
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Board, PLAYER_COLORS } from '../../src/components/Board';
 import { MusicControls } from '../../src/components/MusicControls';
+import { VoiceBar } from '../../src/components/VoiceBar';
 import { Btn } from '../../src/components/Btn';
 import { useLocalGame } from '../../src/hooks/useLocalGame';
 import { useOnlineGame } from '../../src/hooks/useOnlineGame';
@@ -112,17 +113,18 @@ export default function Game() {
       });
     }
 
-    if (outcome === 'N' && nowPlayed < MATCH_LENGTH) {
-      // Match nul : 0-0, on enchaîne tout seul sans couper la musique.
-      const t = setTimeout(() => nextGame(false), 2200);
-      return () => clearTimeout(t);
-    }
-
+    const lastGame = nowPlayed >= MATCH_LENGTH;
     const loser = loserOf(state);
     // En local, les 2 joueurs sont sur cet appareil : le son provocateur vise le perdant.
     // Contre l'ordi ou en ligne, il ne sonne que si c'est toi qui perds.
     const me = myPlayer ? String(myPlayer) : loser ? String(loser) : 'aucun';
-    onGameOver(gameKey, me, loser ? String(loser) : null);
+    if (outcome !== 'N' || lastGame) onGameOver(gameKey, me, loser ? String(loser) : null, lastGame);
+
+    // Enchaînement automatique et rapide (la musique continue). Touche l'écran pour passer tout de suite.
+    if (!lastGame) {
+      const t = setTimeout(() => nextGame(false), outcome === 'N' ? 1200 : 1800);
+      return () => clearTimeout(t);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, gameKey]);
 
@@ -132,7 +134,10 @@ export default function Game() {
   };
 
   /** Partie suivante. withJoinSound : relance le son d'arrivée et la musique. */
+  const advancedFrom = useRef<string | null>(null);
   const nextGame = (withJoinSound: boolean) => {
+    if (advancedFrom.current === gameKey) return; // déjà lancé (minuterie + appui)
+    advancedFrom.current = gameKey;
     resetGameAudio(gameKey);
     const next = round + 1;
     setRound(next);
@@ -209,6 +214,10 @@ export default function Game() {
       <Text style={[s.hint, { fontSize: 16 * k }, wide && { textAlign: 'left' }]}>
         {state.status === 'playing' ? hintTxt : resultTitle}
       </Text>
+
+      {isOnline && started && online.ready && (
+        <VoiceBar {...online.voice} opponentOnline={online.opponentOnline} />
+      )}
 
       {isOnline && started && online.ready && !online.opponentOnline && (
         <Text style={s.offline}>Adversaire déconnecté, la partie reprendra à son retour.</Text>
@@ -293,27 +302,17 @@ export default function Game() {
 
       {/* Résultat */}
       {/* Match nul : bandeau, puis partie suivante automatiquement */}
-      {state.status === 'draw' && !matchOver && (
-        <View style={s.drawWrap} pointerEvents="none">
+      {/* Fin d'une partie (hors dernière du match) : bandeau court, la suivante démarre toute seule */}
+      {started && state.status !== 'playing' && !matchOver && (
+        <Pressable style={s.drawWrap} onPress={() => nextGame(false)} accessibilityLabel="Partie suivante">
           <View style={s.drawBox}>
-            <Text style={s.drawTitle}>Match nul</Text>
-            <Text style={s.drawTxt}>{resultWhy} On passe à la suivante.</Text>
+            <Text style={s.drawTitle}>{resultTitle}</Text>
+            <Text style={s.drawTxt}>{resultWhy}</Text>
+            <Text style={s.drawScore}>{wins(1)} – {wins(2)}  ·  partie {played}/{MATCH_LENGTH}</Text>
+            <Text style={s.drawSkip}>Touchez pour continuer</Text>
           </View>
-        </View>
+        </Pressable>
       )}
-
-      <Modal transparent visible={started && state.status === 'won' && !matchOver} animationType="slide" supportedOrientations={['portrait', 'landscape']}>
-        <View style={s.overlay}>
-          <View style={s.card}>
-            <Text style={[s.cardTitle, { fontSize: 24 * k }]}>{resultTitle}</Text>
-            <Text style={s.cardTxt}>{resultWhy}</Text>
-            <Text style={s.score}>{wins(1)} – {wins(2)}</Text>
-            <Text style={s.cardSub}>Partie {played}/{MATCH_LENGTH}</Text>
-            <Btn title="Partie suivante" onPress={() => nextGame(true)} />
-            <Btn title="Menu" variant="outline" onPress={() => { allowLeave.current = true; router.back(); }} />
-          </View>
-        </View>
-      </Modal>
 
       {/* Confirmation pour quitter */}
       <Modal transparent visible={!!leaveAction} animationType="fade" supportedOrientations={['portrait', 'landscape']}>
@@ -391,6 +390,8 @@ const s = StyleSheet.create({
     borderRadius: 16, maxWidth: 360, gap: 4,
   },
   drawTitle: { color: '#fff', fontSize: 22, fontWeight: '900', textAlign: 'center' },
+  drawScore: { color: '#FFE066', fontSize: 15, fontWeight: '800', textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
+  drawSkip: { color: '#B9AE9B', fontSize: 12, textAlign: 'center', marginTop: 2 },
   drawTxt: { color: '#E8DCC6', fontSize: 15, textAlign: 'center' },
   offline: { textAlign: 'center', fontSize: 13, fontWeight: '700', color: '#A93A18' },
   tools: { flexDirection: 'row', gap: 10 },

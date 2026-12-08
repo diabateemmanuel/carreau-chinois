@@ -78,15 +78,21 @@ export function watchRoom(
     game?: (g: GameRow) => void;
     presence?: (opponentOnline: boolean) => void;
     reconnected?: () => void;
+    voice?: (msg: unknown) => void; // signaux du chat vocal (WebRTC)
   },
-) {
+): (() => void) & { send: (msg: unknown) => void } {
   // Canal PRIVÉ : Supabase vérifie que l'on est bien un des 2 joueurs de la salle (voir 003_securite.sql).
-  const ch = supabase.channel(`room:${room.id}`, { config: { private: true, presence: { key: myId } } });
+  const ch = supabase.channel(`room:${room.id}`, {
+    config: { private: true, presence: { key: myId }, broadcast: { self: false } },
+  });
 
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `room_id=eq.${room.id}` },
     (p: any) => { if (p.new && p.new.id) on.game?.(p.new as GameRow); });
   ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` },
     (p: any) => { if (p.new) on.room?.(p.new as RoomRow); });
+  // Chat vocal : la mise en relation passe par ce canal privé, la voix elle-même va directement
+  // d'un joueur à l'autre (pair à pair, chiffrée).
+  ch.on('broadcast', { event: 'voice' }, (m: any) => on.voice?.(m?.payload));
   ch.on('presence', { event: 'sync' }, () => {
     const ids = Object.keys(ch.presenceState());
     on.presence?.(ids.some((k) => k !== myId));
@@ -106,7 +112,12 @@ export function watchRoom(
       });
     });
 
-  return () => { closed = true; supabase.removeChannel(ch); };
+  const stop = () => { closed = true; supabase.removeChannel(ch); };
+  const send = (msg: unknown) => {
+    if (closed) return;
+    Promise.resolve(ch.send({ type: 'broadcast', event: 'voice', payload: msg })).catch(() => {});
+  };
+  return Object.assign(stop, { send });
 }
 
 /** Convertit une partie du serveur en état utilisable par le plateau. */

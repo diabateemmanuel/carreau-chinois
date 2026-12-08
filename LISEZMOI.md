@@ -20,6 +20,18 @@ Jeu multijoueur (Web, Android, iOS) — React Native + Expo + TypeScript.
 - Le dernier coup joué est marqué sur le plateau, la ligne gagnante clignote.
 - Quitter un match en cours demande une confirmation.
 
+## Enchaînement des parties
+Après chaque partie, un bandeau montre le résultat et le score, puis la suivante démarre seule
+(1,8 s après une victoire, 1,2 s après un nul ; toucher l'écran pour passer tout de suite).
+La musique continue pendant tout le match et s'arrête à la fin des 10 parties.
+
+## Chat vocal (parties en ligne, version navigateur)
+- Bouton micro pendant la partie : le navigateur demande l'autorisation la première fois.
+- Bouton haut-parleur : couper le son de l'adversaire chez soi.
+- La voix va directement d'un joueur à l'autre, chiffrée, sans passer par le serveur, et n'est jamais enregistrée.
+- Sur certains réseaux très fermés (4G d'opérateur, entreprise), un serveur relais TURN peut être nécessaire :
+  le renseigner dans `.env` avec EXPO_PUBLIC_TURN_URL, EXPO_PUBLIC_TURN_USERNAME, EXPO_PUBLIC_TURN_CREDENTIAL.
+
 ## Sauvegardé sur l'appareil
 Noms des joueurs, réglages du son, vibrations, historique des 100 derniers matchs (écran Statistiques).
 

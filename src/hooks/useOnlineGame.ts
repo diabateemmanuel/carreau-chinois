@@ -9,6 +9,7 @@ import {
 } from '../services/online';
 import { ensureSession, errorText } from '../services/supabase';
 import { tap, success, warning } from '../utils/haptics';
+import { VoiceChat, voiceSupported, type VoiceState } from '../services/voice';
 import type { LastMove, PieceIds } from './useLocalGame';
 
 export type Outcome = Player | 'N';
@@ -30,6 +31,11 @@ export function useOnlineGame(code: string | null) {
   const [ids, setIds] = useState<PieceIds>(() => Array(9).fill(null));
   const [last, setLast] = useState<LastMove>(null);
   const prev = useRef<{ id: string; board: Cell[] } | null>(null);
+  const voiceRef = useRef<VoiceChat | null>(null);
+  const sendRef = useRef<((m: unknown) => void) | null>(null);
+  const [voice, setVoice] = useState<VoiceState>({
+    micOn: false, remoteActive: false, remoteMuted: false, status: 'off', error: null,
+  });
   const nextId = useRef(1);
 
   // ---------- Chargement + écoute en direct ----------
@@ -40,7 +46,7 @@ export function useOnlineGame(code: string | null) {
 
   useEffect(() => {
     if (!code) return;
-    let stop: (() => void) | null = null;
+    let stop: ((() => void) & { send: (m: unknown) => void }) | null = null;
     let poll: any = null;
     let alive = true;
     (async () => {
@@ -56,7 +62,13 @@ export function useOnlineGame(code: string | null) {
           game: (g) => setGames((m) => ({ ...m, [g.id]: g })),
           presence: setOpponentOnline,
           reconnected: () => { reload(r).catch(() => {}); getRoomByCode(code).then(setRoom).catch(() => {}); },
+          voice: (m) => { voiceRef.current?.handle(m); },
         });
+        sendRef.current = stop.send;
+        // Chat vocal (navigateur) : l'invité "cède" en cas d'appels simultanés.
+        if (voiceSupported()) {
+          voiceRef.current = new VoiceChat((m) => sendRef.current?.(m), r.host_id !== uid, setVoice);
+        }
         // Filet de sécurité : si le temps réel est coupé (réseau, pare-feu), on relit l'état toutes les 4 s.
         poll = setInterval(() => {
           reload(r).catch(() => {});
@@ -68,7 +80,13 @@ export function useOnlineGame(code: string | null) {
         if (alive) setLoading(false);
       }
     })();
-    return () => { alive = false; stop?.(); if (poll) clearInterval(poll); };
+    return () => {
+      alive = false;
+      voiceRef.current?.destroy();
+      voiceRef.current = null;
+      stop?.();
+      if (poll) clearInterval(poll);
+    };
   }, [code, reload]);
 
   // ---------- Partie courante et match en cours ----------
@@ -154,8 +172,9 @@ export function useOnlineGame(code: string | null) {
   /** Partie suivante (ou nouveau match après la 10e). Les 2 joueurs peuvent appuyer. */
   const rematch = useCallback(() => {
     if (!room) return;
-    newGame(room.id).catch((e) => setError(errorText(e)));
-  }, [room]);
+    // On recharge tout de suite : pas besoin d'attendre le temps réel.
+    newGame(room.id).then(() => reload(room)).catch((e) => setError(errorText(e)));
+  }, [room, reload]);
 
   return {
     // même interface que useLocalGame
@@ -164,6 +183,12 @@ export function useOnlineGame(code: string | null) {
     draw: () => {}, undo: () => {}, canUndo: false, showHint: () => {},
     // propre au jeu en ligne
     me, room, ready, loading, error, opponentOnline, outcomes,
+    voice: {
+      ...voice,
+      supported: voiceSupported(),
+      toggleMic: () => { voiceRef.current?.toggleMic(); },
+      toggleRemote: () => { voiceRef.current?.toggleRemote(); },
+    },
     gameId: current?.id ?? null,
   };
 }
