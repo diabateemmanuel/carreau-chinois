@@ -1,6 +1,6 @@
 import Svg, { Path, Rect, Line } from 'react-native-svg';
 
-export type IconName = 'play' | 'pause' | 'next' | 'minus' | 'plus' | 'mic' | 'micOff' | 'speaker' | 'speakerOff';
+export type IconName = 'play' | 'pause' | 'next' | 'minus' | 'plus' | 'mic' | 'micOff' | 'speaker' | 'speakerOff' | 'undo' | 'bulb';
 
 export function Icon({ name, size = 18, color = '#fff' }: { name: IconName; size?: number; color?: string }) {
   return (
@@ -34,6 +34,19 @@ export function Icon({ name, size = 18, color = '#fff' }: { name: IconName; size
           ) : (
             <Path d="M16 9l5 6M21 9l-5 6" stroke={color} strokeWidth={2} strokeLinecap="round" />
           )}
+        </>
+      )}
+      {name === 'undo' && (
+        <>
+          <Path d="M9 7H15a5 5 0 0 1 0 10H8" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+          <Path d="M9 3L5 7l4 4" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {name === 'bulb' && (
+        <>
+          <Path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z" fill={color} />
+          <Rect x={9} y={17.5} width={6} height={2} rx={1} fill={color} />
+          <Rect x={10} y={20.5} width={4} height={1.6} rx={0.8} fill={color} />
         </>
       )}
       {name === 'minus' && <Rect x={4} y={10.5} width={16} height={3} rx={1.5} fill={color} />}

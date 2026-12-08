@@ -57,7 +57,14 @@ function Row({ label, value, onChange }: { label: string; value: boolean; onChan
   return (
     <View style={s.row}>
       <Text style={s.label}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary }} />
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.primary, false: '#D9CFBD' }}
+        thumbColor="#FFFFFF"
+        {...({ activeThumbColor: '#FFFFFF' } as any)}
+        accessibilityLabel={label}
+      />
     </View>
   );
 }
@@ -86,9 +93,9 @@ const s = StyleSheet.create({
     backgroundColor: colors.card, borderRadius: radius, paddingHorizontal: 14, paddingVertical: 10, minHeight: 54,
     borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  label: { flexShrink: 1, marginRight: 10, fontSize: 16, fontWeight: '600', color: colors.text },
+  label: { flex: 1, marginRight: 10, fontSize: 16, fontWeight: '600', color: colors.text },
   input: {
-    minWidth: 130, textAlign: 'right', fontSize: 16, fontWeight: '700', color: colors.text,
+    width: '48%', maxWidth: 220, textAlign: 'right', fontSize: 16, fontWeight: '700', color: colors.text,
     paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F7F1E6',
   },
   volRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

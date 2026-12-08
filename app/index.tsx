@@ -15,12 +15,12 @@ export default function Home() {
   const menu = (
     <View style={s.menu}>
       <Btn title="Partie à deux" onPress={() => router.push('/game/local')} />
-      <Btn title="Contre l’ordi" onPress={() => router.push('/ai')} />
+      <Btn title="Contre l’ordi" variant="dark" onPress={() => router.push('/ai')} />
       <Btn title="En ligne" variant="outline" onPress={() => router.push('/lobby')} />
       <View style={s.small}>
         <Btn title="Règles" variant="outline" onPress={() => router.push('/rules')} style={{ flex: 1 }} />
         <Btn title="Stats" variant="outline" onPress={() => router.push('/stats')} style={{ flex: 1 }} />
-        <Btn title="Réglages" variant="outline" onPress={() => router.push('/settings')} style={{ flex: 1, paddingHorizontal: 8 }} />
+        <Btn title="Réglages" variant="outline" onPress={() => router.push('/settings')} style={{ flex: 1, paddingHorizontal: 6 }} />
       </View>
     </View>
   );

@@ -1,7 +1,10 @@
 // Plateau interactif : lignes en SVG, pions animés (ils glissent d'un point à l'autre),
 // et une couche de zones tactiles par-dessus.
 import { useEffect, useRef, useState } from 'react';
-import { View, Pressable, Animated, StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { View, Pressable, Animated, StyleSheet, Platform, type LayoutChangeEvent } from 'react-native';
+
+// Animations natives sur téléphone, en JavaScript sur le Web (plus fiable).
+const NATIVE = Platform.OS !== 'web';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { COORDS, EDGES, POINTS, type Point } from '../engine/board';
 import type { Cell, Player } from '../engine/game';
@@ -120,7 +123,12 @@ export function Board({ board, ids, selected, targets, winLine, hint = null, las
                 onPress={() => onPressPoint(p)}
                 accessibilityRole="button"
                 accessibilityLabel={`Point ${p + 1}${owner ? `, pion ${owner === 1 ? 'noir' : 'bois'}` : ', libre'}`}
-                style={[s.hit, { left: x - hit / 2, top: y - hit / 2, width: hit, height: hit, borderRadius: hit / 2 }]}
+                style={(st: any) => [
+                  s.hit,
+                  { left: x - hit / 2, top: y - hit / 2, width: hit, height: hit, borderRadius: hit / 2 },
+                  Platform.OS === 'web' && ({ cursor: disabled ? 'default' : 'pointer' } as any),
+                  st.hovered && !disabled && !owner && s.hover,
+                ]}
               />
             );
           })}
@@ -144,10 +152,6 @@ function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
   const scale = useRef(new Animated.Value(0.3)).current;
   const lastBoard = useRef(boardSize);
 
-  // Apparition
-  useEffect(() => {
-    Animated.spring(scale, { toValue: 1, friction: 5, useNativeDriver: true }).start();
-  }, [scale]);
 
   // Glissement vers le nouveau point (saut direct si le plateau a changé de taille)
   useEffect(() => {
@@ -157,21 +161,27 @@ function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
       xy.setValue(to);
       return;
     }
-    Animated.spring(xy, { toValue: to, friction: 7, tension: 70, useNativeDriver: true }).start();
+    Animated.spring(xy, { toValue: to, friction: 7, tension: 70, useNativeDriver: NATIVE }).start();
   }, [at.x, at.y, size, boardSize, xy]);
 
+  // Apparition, sélection et pulsation de la ligne gagnante : une seule animation à la fois.
   useEffect(() => {
-    if (win) {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(scale, { toValue: 1.12, duration: 420, useNativeDriver: true }),
-          Animated.timing(scale, { toValue: 1, duration: 420, useNativeDriver: true }),
-        ]),
-      );
-      loop.start();
-      return () => loop.stop();
+    const settle = Animated.spring(scale, { toValue: selected ? 1.15 : 1, friction: 5, useNativeDriver: NATIVE });
+    if (!win) {
+      settle.start();
+      return () => settle.stop();
     }
-    Animated.spring(scale, { toValue: selected ? 1.15 : 1, friction: 5, useNativeDriver: true }).start();
+    const pulse = Animated.sequence([
+      settle,
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(scale, { toValue: 1.12, duration: 420, useNativeDriver: NATIVE }),
+          Animated.timing(scale, { toValue: 1, duration: 420, useNativeDriver: NATIVE }),
+        ]),
+      ),
+    ]);
+    pulse.start();
+    return () => pulse.stop();
   }, [selected, win, scale]);
 
   const c = PLAYER_COLORS[player];
@@ -195,4 +205,5 @@ function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
 const s = StyleSheet.create({
   outer: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%' },
   hit: { position: 'absolute' },
+  hover: { backgroundColor: 'rgba(255,233,176,0.28)', borderWidth: 3, borderColor: 'rgba(255,233,176,0.85)' },
 });

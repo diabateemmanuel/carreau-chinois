@@ -2,8 +2,10 @@
 // id "local" = 2 joueurs sur le même appareil, id "ai" = contre l'ordinateur (?level=facile|moyen|difficile).
 // Tout autre id = code d'une salle en ligne (Supabase, temps réel).
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { View, Text, StyleSheet, Modal, Pressable, Platform } from 'react-native';
+import { FadeIn } from '../../src/components/FadeIn';
+import { Icon } from '../../src/components/Icon';
+import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Board, PLAYER_COLORS } from '../../src/components/Board';
 import { MusicControls } from '../../src/components/MusicControls';
 import { VoiceBar } from '../../src/components/VoiceBar';
@@ -60,6 +62,23 @@ export default function Game() {
 
   // Arrêt de la musique en quittant l'écran.
   useEffect(() => () => { stopMusic(); }, []);
+
+  // PC : touches 1 à 9 pour jouer (1 = en haut à gauche, 9 = en bas à droite).
+  const pressRef = useRef(press);
+  pressRef.current = press;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const doc: any = (globalThis as any).document;
+    if (!doc) return;
+    const onKey = (e: any) => {
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= 9) pressRef.current((n - 1) as any);
+    };
+    doc.addEventListener('keydown', onKey);
+    return () => doc.removeEventListener('keydown', onKey);
+  }, []);
 
   // Quitter un match commencé : on demande confirmation.
   const navigation = useNavigation();
@@ -200,12 +219,23 @@ export default function Game() {
         {([1, 2] as Player[]).map((p) => (
           <View key={p} style={[s.player, small && { padding: 7 }, state.turn === p && state.status === 'playing' && s.active]}>
             <View style={[s.chip, { backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }]} />
-            <View style={{ flexShrink: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.pname, { fontSize: 15 * k }]} numberOfLines={1}>{names[p]}</Text>
-              <Text style={s.pinfo} numberOfLines={1}>
-                {wins(p)} V · {draws} N · {losses(p)} D
-                {state.phase === 'placement' && state.status === 'playing' ? `  ·  ${left(p)} à poser` : ''}
-              </Text>
+              <Text style={s.pinfo} numberOfLines={1}>{wins(p)} V · {draws} N · {losses(p)} D</Text>
+            </View>
+            {/* Pions qui restent à poser */}
+            <View style={s.stock} accessibilityLabel={`${left(p)} pions à poser`}>
+              {[0, 1, 2].map((i) => (
+                <View
+                  key={i}
+                  style={[
+                    s.stockDot,
+                    i < left(p)
+                      ? { backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }
+                      : { backgroundColor: 'transparent', borderColor: colors.border },
+                  ]}
+                />
+              ))}
             </View>
           </View>
         ))}
@@ -224,11 +254,26 @@ export default function Game() {
       )}
 
       {!isOnline && started && state.status === 'playing' && (
-        <View style={s.tools}>
-          <Btn title="Annuler" variant="outline" disabled={!canUndo} onPress={undo} style={s.tool} />
+        <View style={[s.tools, wide && { justifyContent: 'flex-start' }]}>
+          <Btn
+            title="Annuler"
+            size="sm"
+            variant="outline"
+            icon={<Icon name="undo" size={16} color={colors.text} />}
+            disabled={!canUndo}
+            onPress={undo}
+          />
           {isAI && (
-            <Btn title="Indice" variant="outline" disabled={!humanTurn} onPress={showHint} style={s.tool} />
+            <Btn
+              title="Indice"
+              size="sm"
+              variant="outline"
+              icon={<Icon name="bulb" size={16} color={colors.text} />}
+              disabled={!humanTurn}
+              onPress={showHint}
+            />
           )}
+          {Platform.OS === 'web' && wide && <Text style={s.keys}>Clavier : touches 1 à 9</Text>}
         </View>
       )}
     </>
@@ -256,6 +301,9 @@ export default function Game() {
           paddingLeft: Math.max(insets.left, small ? 8 : 12), paddingRight: Math.max(insets.right, small ? 8 : 12) },
       ]}
     >
+      <Stack.Screen
+        options={{ title: isAI ? `Contre l’ordi · ${level}` : isOnline ? `Salle ${roomId}` : 'Partie à deux' }}
+      />
       {wide ? (
         // Paysage / tablette / ordinateur : plateau à gauche, infos à droite.
         <View style={s.row}>
@@ -305,12 +353,12 @@ export default function Game() {
       {/* Fin d'une partie (hors dernière du match) : bandeau court, la suivante démarre toute seule */}
       {started && state.status !== 'playing' && !matchOver && (
         <Pressable style={s.drawWrap} onPress={() => nextGame(false)} accessibilityLabel="Partie suivante">
-          <View style={s.drawBox}>
+          <FadeIn style={s.drawBox}>
             <Text style={s.drawTitle}>{resultTitle}</Text>
             <Text style={s.drawTxt}>{resultWhy}</Text>
             <Text style={s.drawScore}>{wins(1)} – {wins(2)}  ·  partie {played}/{MATCH_LENGTH}</Text>
-            <Text style={s.drawSkip}>Touchez pour continuer</Text>
-          </View>
+            <Text style={s.drawSkip}>{Platform.OS === 'web' ? 'Clique pour continuer' : 'Touche pour continuer'}</Text>
+          </FadeIn>
         </Pressable>
       )}
 
@@ -394,8 +442,10 @@ const s = StyleSheet.create({
   drawSkip: { color: '#B9AE9B', fontSize: 12, textAlign: 'center', marginTop: 2 },
   drawTxt: { color: '#E8DCC6', fontSize: 15, textAlign: 'center' },
   offline: { textAlign: 'center', fontSize: 13, fontWeight: '700', color: '#A93A18' },
-  tools: { flexDirection: 'row', gap: 10 },
-  tool: { flex: 1, paddingVertical: 10 },
+  tools: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
+  keys: { fontSize: 12, color: colors.muted },
+  stock: { flexDirection: 'row', gap: 3 },
+  stockDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   cardSub: { fontSize: 13, textAlign: 'center', color: colors.muted, fontWeight: '600' },
   progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   progressTxt: { fontSize: 13, fontWeight: '700', color: colors.muted },
