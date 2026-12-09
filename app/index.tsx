@@ -1,49 +1,125 @@
-// Accueil et menu principal.
-import { View, Text, Image, StyleSheet } from 'react-native';
+// Accueil : le plateau joue en direct (élément fort), accroche, actions, liens.
+import { View, Text, Image, StyleSheet, Pressable, Platform, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../src/components/Btn';
-import { Screen } from '../src/components/Screen';
+import { FadeIn } from '../src/components/FadeIn';
+import { DemoBoard } from '../src/components/DemoBoard';
 import { useLayout } from '../src/hooks/useLayout';
-import { colors } from '../src/constants/theme';
+import { colors, fonts } from '../src/constants/theme';
+
+const web = Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null;
+
+function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      hitSlop={6}
+      style={(st: any) => [s.link, web, st.hovered && s.linkHover, st.pressed && { opacity: 0.7 }]}
+    >
+      <Text style={s.linkTxt}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function Home() {
-  const { wide, k, height } = useLayout();
+  const { wide, width, height } = useLayout();
   const insets = useSafeAreaInsets();
-  const logo = Math.min(wide ? 160 : 120 * k, height * 0.22);
+  const boardSize = wide ? Math.min(480, width * 0.42, height * 0.72) : Math.min(width - 48, 300, height * 0.36);
 
-  const menu = (
-    <View style={s.menu}>
-      <Btn title="Partie à deux" onPress={() => router.push('/game/local')} />
-      <Btn title="Contre l’ordi" variant="dark" onPress={() => router.push('/ai')} />
-      <Btn title="En ligne" variant="outline" onPress={() => router.push('/lobby')} />
-      <View style={s.small}>
-        <Btn title="Règles" variant="outline" onPress={() => router.push('/rules')} style={{ flex: 1 }} />
-        <Btn title="Stats" variant="outline" onPress={() => router.push('/stats')} style={{ flex: 1 }} />
-        <Btn title="Réglages" variant="outline" onPress={() => router.push('/settings')} style={{ flex: 1, paddingHorizontal: 6 }} />
+  const intro = (
+    <View style={[s.intro, wide && { maxWidth: 440 }]}>
+      <Text style={[s.headline, wide && s.headlineWide]} accessibilityRole="header">
+        Aligne tes trois pions avant l’autre.
+      </Text>
+      <Text style={[s.lead, !wide && { textAlign: 'center' }]}>
+        Un jeu de stratégie rapide : à deux sur le même écran, contre l’ordi, ou en ligne avec un ami.
+      </Text>
+    </View>
+  );
+
+  const actions = (
+    <View style={[s.actions, wide && { maxWidth: 400 }]}>
+      <Btn title="Jouer à deux" onPress={() => router.push('/game/local')} />
+      <Btn title="Jouer contre l’ordi" variant="dark" onPress={() => router.push('/ai')} />
+      <Btn title="Jouer en ligne" variant="outline" onPress={() => router.push('/lobby')} />
+      <View style={[s.links, !wide && { justifyContent: 'center' }]}>
+        <TextLink label="Règles" onPress={() => router.push('/rules')} />
+        <TextLink label="Statistiques" onPress={() => router.push('/stats')} />
+        <TextLink label="Réglages" onPress={() => router.push('/settings')} />
       </View>
     </View>
   );
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <Screen maxWidth={wide ? 820 : 440}>
-        <View style={[wide && s.row]}>
-          <View style={[s.brand, wide && { flex: 1 }]}>
-            <Image source={require('../assets/images/icon.png')} style={{ width: logo, height: logo, borderRadius: logo * 0.22 }} />
-            <Text style={[s.title, { fontSize: 30 * k, marginBottom: wide ? 0 : 32 * k }]}>Carreau Chinois</Text>
-          </View>
-          <View style={wide && { flex: 1 }}>{menu}</View>
-        </View>
-      </Screen>
+    <View style={[s.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      {/* Marque */}
+      <View style={[s.brandBar, wide && { paddingHorizontal: 40 }]}>
+        <Image source={require('../assets/images/icon.png')} style={s.logo} accessibilityLabel="" />
+        <Text style={s.brand}>Carreau Chinois</Text>
+      </View>
+
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+      <View style={[s.main, wide ? s.mainWide : s.mainNarrow]}>
+        {wide ? (
+          <>
+            <View style={s.col}>
+              <FadeIn from={12}>{intro}</FadeIn>
+              <FadeIn delay={120} from={12}>{actions}</FadeIn>
+            </View>
+            <FadeIn delay={60} scale={0.96}>
+              <View style={s.stage}><DemoBoard size={boardSize} /></View>
+            </FadeIn>
+          </>
+        ) : (
+          <>
+            <FadeIn from={10}>{intro}</FadeIn>
+            <FadeIn delay={60} scale={0.96}><View style={s.stage}><DemoBoard size={boardSize} /></View></FadeIn>
+            <FadeIn delay={120} from={10}>{actions}</FadeIn>
+          </>
+        )}
+      </View>
+
+      {/* Pied de page */}
+      <View style={[s.footer, wide && { paddingHorizontal: 40, justifyContent: 'space-between' }]}>
+        <Text style={s.footTxt}>© {new Date().getFullYear()} Carreau Chinois</Text>
+        <Pressable onPress={() => router.push('/legal')} accessibilityRole="link" style={(st: any) => [s.footLink, web, st.hovered && s.linkHover]}>
+          <Text style={s.footLinkTxt}>Confidentialité et mentions</Text>
+        </Pressable>
+      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 48 },
-  brand: { alignItems: 'center' },
-  title: { fontWeight: '900', color: colors.text, textAlign: 'center', marginTop: 14 },
-  menu: { gap: 12 },
-  small: { flexDirection: 'row', gap: 12 },
+  page: { flex: 1, backgroundColor: colors.bg },
+  brandBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14 },
+  logo: { width: 34, height: 34, borderRadius: 9 },
+  brand: { fontFamily: fonts.heavy, fontSize: 18, color: colors.text, letterSpacing: -0.3 },
+  main: { flex: 1, alignSelf: 'center', width: '100%' },
+  mainWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 64, maxWidth: 1120, paddingHorizontal: 40 },
+  mainNarrow: { alignItems: 'center', justifyContent: 'center', gap: 22, paddingHorizontal: 24, paddingVertical: 12, maxWidth: 480 },
+  col: { gap: 28, flexShrink: 1 },
+  intro: { gap: 12, alignItems: 'stretch' },
+  headline: { fontFamily: fonts.heavy, fontSize: 30, lineHeight: 33, letterSpacing: -1, color: colors.text, textAlign: 'center' },
+  headlineWide: { fontSize: 52, lineHeight: 54, letterSpacing: -2, textAlign: 'left' },
+  lead: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 25, color: colors.muted },
+  actions: { gap: 12, width: '100%' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  link: { paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8 },
+  linkHover: { backgroundColor: colors.sand },
+  linkTxt: { fontFamily: fonts.semi, fontSize: 15, color: colors.text, textDecorationLine: 'underline', textDecorationColor: colors.border },
+  stage: {
+    padding: 10, borderRadius: 26, backgroundColor: colors.sand,
+    shadowColor: colors.wood, shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 12 },
+  },
+  footer: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12,
+    paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  footTxt: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  footLink: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 6, borderRadius: 6 },
+  footLinkTxt: { fontFamily: fonts.semi, fontSize: 13, color: colors.text, textDecorationLine: 'underline' },
 });

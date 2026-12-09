@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newGame as emptyGame, targetsFrom, type Cell, type GameState, type Player } from '../engine/game';
 import type { Point } from '../engine/board';
 import {
-  getRoomByCode, listGames, newGame, playMove, toGameState, watchRoom,
+  getRoomByCode, listGames, newGame, playMove, toGameState, watchRoom, sendVoice, watchVoice,
   type GameRow, type RoomRow,
 } from '../services/online';
 import { ensureSession, errorText } from '../services/supabase';
 import { tap, success, warning } from '../utils/haptics';
-import { VoiceChat, voiceSupported, type VoiceState } from '../services/voice';
+import { VoiceChat, voiceSupported, relayConfigured, type VoiceState, type VoiceLevels } from '../services/voice';
 import type { LastMove, PieceIds } from './useLocalGame';
 
 export type Outcome = Player | 'N';
@@ -34,7 +34,7 @@ export function useOnlineGame(code: string | null) {
   const voiceRef = useRef<VoiceChat | null>(null);
   const sendRef = useRef<((m: unknown) => void) | null>(null);
   const [voice, setVoice] = useState<VoiceState>({
-    micOn: false, remoteActive: false, remoteMuted: false, status: 'off', error: null,
+    micOn: false, remoteActive: false, remoteMuted: false, needsUnlock: false, status: 'off', error: null,
   });
   const nextId = useRef(1);
 
@@ -47,6 +47,7 @@ export function useOnlineGame(code: string | null) {
   useEffect(() => {
     if (!code) return;
     let stop: ((() => void) & { send: (m: unknown) => void }) | null = null;
+    let stopVoice: (() => void) | null = null;
     let poll: any = null;
     let alive = true;
     (async () => {
@@ -62,12 +63,16 @@ export function useOnlineGame(code: string | null) {
           game: (g) => setGames((m) => ({ ...m, [g.id]: g })),
           presence: setOpponentOnline,
           reconnected: () => { reload(r).catch(() => {}); getRoomByCode(code).then(setRoom).catch(() => {}); },
-          voice: (m) => { voiceRef.current?.handle(m); },
         });
-        sendRef.current = stop.send;
-        // Chat vocal (navigateur) : l'invité "cède" en cas d'appels simultanés.
+        // Chat vocal (navigateur) : mise en relation par la base (fiable), envois dans l'ordre.
+        // L'invité "cède" en cas d'appels simultanés.
         if (voiceSupported()) {
+          let queue: Promise<void> = Promise.resolve();
+          sendRef.current = (m) => {
+            queue = queue.then(() => sendVoice(r.id, m)).catch(() => {});
+          };
           voiceRef.current = new VoiceChat((m) => sendRef.current?.(m), r.host_id !== uid, setVoice);
+          stopVoice = watchVoice(r.id, uid, (m) => { voiceRef.current?.handle(m); });
         }
         // Filet de sécurité : si le temps réel est coupé (réseau, pare-feu), on relit l'état toutes les 4 s.
         poll = setInterval(() => {
@@ -84,6 +89,7 @@ export function useOnlineGame(code: string | null) {
       alive = false;
       voiceRef.current?.destroy();
       voiceRef.current = null;
+      stopVoice?.();
       stop?.();
       if (poll) clearInterval(poll);
     };
@@ -188,6 +194,9 @@ export function useOnlineGame(code: string | null) {
       supported: voiceSupported(),
       toggleMic: () => { voiceRef.current?.toggleMic(); },
       toggleRemote: () => { voiceRef.current?.toggleRemote(); },
+      unlock: () => { voiceRef.current?.unlock(); },
+      subscribeLevels: (fn: (l: VoiceLevels) => void) => voiceRef.current?.subscribeLevels(fn) ?? (() => {}),
+      relay: relayConfigured(),
     },
     gameId: current?.id ?? null,
   };

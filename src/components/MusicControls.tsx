@@ -1,16 +1,43 @@
 // Commandes de musique toujours visibles pendant la partie.
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, Animated, Easing, Platform } from 'react-native';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useMusic } from '../hooks/useMusic';
 import { togglePlayPause, next } from '../audio/backgroundMusic';
 import { updateSettings } from '../store/settings';
 import { Icon, type IconName } from './Icon';
-import { colors, radius } from '../constants/theme';
+import { colors, radius, fonts } from '../constants/theme';
+
+/** Petit égaliseur animé pendant la lecture. */
+function Equalizer({ playing }: { playing: boolean }) {
+  const reduced = useReducedMotion();
+  const vals = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
+  useEffect(() => {
+    if (!playing || reduced) { vals.forEach((v) => v.setValue(0.3)); return; }
+    const loops = vals.map((v, i) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(v, { toValue: 1, duration: 260 + i * 90, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+          Animated.timing(v, { toValue: 0.25, duration: 300 + i * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+        ]),
+      ),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [playing, reduced, vals]);
+  return (
+    <View style={s.eq}>
+      {vals.map((v, i) => <Animated.View key={i} style={[s.eqBar, { transform: [{ scaleY: v }] }]} />)}
+    </View>
+  );
+}
 
 export function MusicControls() {
   const m = useMusic();
 
   return (
     <View style={s.bar}>
+      <Equalizer playing={m.playing} />
       <View style={s.info}>
         <Text style={s.title} numberOfLines={1}>{m.current ? m.current.title : 'Musique'}</Text>
         <Text style={s.sub}>{m.current ? m.current.artist : m.enabled ? 'À l’arrêt' : 'Coupée'}</Text>
@@ -38,15 +65,17 @@ function Btn({ icon, onPress, label, main }: { icon: IconName; onPress: () => vo
 }
 
 const s = StyleSheet.create({
+  eq: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 18, width: 16 },
+  eqBar: { width: 4, height: 18, borderRadius: 2, backgroundColor: colors.primary },
   bar: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: colors.card, borderRadius: radius, paddingVertical: 8, paddingHorizontal: 12,
     borderWidth: 1, borderColor: colors.border,
   },
   info: { flex: 1, marginRight: 4 },
-  title: { fontSize: 14, fontWeight: '700', color: colors.text },
-  sub: { fontSize: 12, color: colors.muted },
-  vol: { width: 26, textAlign: 'center', fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  title: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
+  sub: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  vol: { width: 26, textAlign: 'center', fontFamily: fonts.regular, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
   btn: {
     width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#F1E9DA',

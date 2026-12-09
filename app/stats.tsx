@@ -2,12 +2,12 @@
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useHistory, clearHistory, type MatchRecord } from '../src/store/history';
 import { Screen } from '../src/components/Screen';
-import { colors, radius } from '../src/constants/theme';
+import { colors, radius, fonts } from '../src/constants/theme';
 
 function fmtDate(t: number) {
   const d = new Date(t);
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)} · ${p(d.getHours())}h${p(d.getMinutes())}`;
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} à ${p(d.getHours())}h${p(d.getMinutes())}`;
 }
 
 export default function Stats() {
@@ -67,7 +67,7 @@ function Item({ m }: { m: MatchRecord }) {
           <Text style={w === 2 && s.bold}>{m.name2}</Text>
         </Text>
         <Text style={s.itemSub}>
-          {fmtDate(m.date)} · {m.mode === 'ai' ? `Ordi ${m.level ?? ''}` : m.mode === 'online' ? 'En ligne' : 'Local'} · {m.draws} nul{m.draws > 1 ? 's' : ''}
+          {fmtDate(m.date)}, {m.mode === 'ai' ? `contre l’ordi (${m.level ?? ''})` : m.mode === 'online' ? 'en ligne' : 'à deux'}, {m.draws} nul{m.draws > 1 ? 's' : ''}
         </Text>
       </View>
     </View>
@@ -80,20 +80,20 @@ const s = StyleSheet.create({
     flex: 1, backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center',
   },
-  tileVal: { fontSize: 28, fontWeight: '900', color: colors.text, fontVariant: ['tabular-nums'] },
-  tileLbl: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 2 },
-  sub: { fontSize: 14, color: colors.muted, marginTop: 10, textAlign: 'center' },
-  section: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', marginTop: 22, marginBottom: 8, marginLeft: 4 },
-  empty: { color: colors.muted, fontSize: 15, textAlign: 'center', marginTop: 20 },
+  tileVal: { fontSize: 28, fontFamily: fonts.heavy, color: colors.text, fontVariant: ['tabular-nums'] },
+  tileLbl: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 2 },
+  sub: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted, marginTop: 10, textAlign: 'center' },
+  section: { fontSize: 17, fontFamily: fonts.bold, color: colors.text, marginTop: 26, marginBottom: 10, marginLeft: 2 },
+  empty: { color: colors.muted, fontFamily: fonts.regular, fontSize: 15, textAlign: 'center', marginTop: 20 },
   list: { gap: 8 },
   item: {
     backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.border,
     paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center',
   },
-  itemTitle: { fontSize: 16, color: colors.text },
-  bold: { fontWeight: '900' },
-  vs: { fontWeight: '800', color: colors.primary, fontVariant: ['tabular-nums'] },
-  itemSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  itemTitle: { fontFamily: fonts.regular, fontSize: 16, color: colors.text },
+  bold: { fontFamily: fonts.heavy },
+  vs: { fontFamily: fonts.heavy, color: colors.primary, fontVariant: ['tabular-nums'] },
+  itemSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted, marginTop: 2 },
   clear: { alignSelf: 'center', marginTop: 20, padding: 10 },
-  clearTxt: { color: colors.primary, fontWeight: '700' },
+  clearTxt: { color: colors.primary, fontFamily: fonts.bold },
 });

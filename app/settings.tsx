@@ -3,7 +3,7 @@ import { View, Text, Switch, Pressable, TextInput, StyleSheet, Platform } from '
 import { useSettings, updateSettings } from '../src/store/settings';
 import { Screen } from '../src/components/Screen';
 import { Icon } from '../src/components/Icon';
-import { colors, radius } from '../src/constants/theme';
+import { colors, radius, fonts } from '../src/constants/theme';
 
 export default function Settings() {
   const st = useSettings();
@@ -87,15 +87,15 @@ function Volume({ label, value, onChange }: { label: string; value: number; onCh
 }
 
 const s = StyleSheet.create({
-  section: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', marginTop: 18, marginBottom: 8, marginLeft: 4 },
+  section: { fontSize: 17, fontFamily: fonts.bold, color: colors.text, marginTop: 22, marginBottom: 10, marginLeft: 2 },
   list: { gap: 8 },
   row: {
     backgroundColor: colors.card, borderRadius: radius, paddingHorizontal: 14, paddingVertical: 10, minHeight: 54,
     borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  label: { flex: 1, marginRight: 10, fontSize: 16, fontWeight: '600', color: colors.text },
+  label: { flex: 1, marginRight: 10, fontSize: 16, fontFamily: fonts.semi, color: colors.text },
   input: {
-    width: '48%', maxWidth: 220, textAlign: 'right', fontSize: 16, fontWeight: '700', color: colors.text,
+    width: '48%', maxWidth: 220, textAlign: 'right', fontSize: 16, fontFamily: fonts.bold, color: colors.text,
     paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#F7F1E6',
   },
   volRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

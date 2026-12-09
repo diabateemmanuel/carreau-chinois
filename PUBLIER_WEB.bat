@@ -25,7 +25,7 @@ if /i "%REPO:~-10%"==".github.io" set "EXPO_BASE_URL="
 
 echo.
 echo Verification des modules (installe ceux qui manquent)...
-call npx expo install expo expo-router react react-dom react-native react-native-web expo-audio expo-linking expo-constants expo-status-bar react-native-safe-area-context react-native-screens react-native-svg expo-splash-screen expo-haptics @react-native-async-storage/async-storage @expo/metro-runtime @supabase/supabase-js react-native-url-polyfill
+call npx expo install expo expo-router react react-dom react-native react-native-web expo-audio expo-linking expo-constants expo-status-bar react-native-safe-area-context react-native-screens react-native-svg expo-splash-screen expo-haptics @react-native-async-storage/async-storage @expo/metro-runtime @supabase/supabase-js react-native-url-polyfill expo-font @expo-google-fonts/bricolage-grotesque
 if errorlevel 1 goto erreur
 
 echo.
@@ -35,7 +35,7 @@ call npx expo export -p web --output-dir docs
 if errorlevel 1 goto erreur
 
 rem Sécurité : politique CSP (seuls les scripts du site et le serveur Supabase sont autorisés).
-powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\securiser-web.ps1" -Path "docs\index.html"
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\securiser-web.ps1" -Path "docs\index.html" -Base "%EXPO_BASE_URL%"
 if errorlevel 1 goto erreur
 
 rem GitHub Pages : page 404 = l'appli (pour les liens directs) et pas de traitement Jekyll.

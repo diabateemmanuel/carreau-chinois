@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View, StyleSheet, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FadeIn } from './FadeIn';
 
 type Props = {
   children: ReactNode;
@@ -22,7 +23,7 @@ export function Screen({ children, maxWidth = 460, center = true, style }: Props
       ]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={[s.inner, { maxWidth }, style]}>{children}</View>
+      <FadeIn from={14} scale={0.98} style={[s.inner, { maxWidth }, style as any]}>{children}</FadeIn>
     </ScrollView>
   );
 }

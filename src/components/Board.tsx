@@ -5,7 +5,7 @@ import { View, Pressable, Animated, StyleSheet, Platform, type LayoutChangeEvent
 
 // Animations natives sur téléphone, en JavaScript sur le Web (plus fiable).
 const NATIVE = Platform.OS !== 'web';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { COORDS, EDGES, POINTS, type Point } from '../engine/board';
 import type { Cell, Player } from '../engine/game';
 import { colors } from '../constants/theme';
@@ -53,8 +53,21 @@ export function Board({ board, ids, selected, targets, winLine, hint = null, las
       {size > 0 && (
         <View style={{ width: size, height: size }}>
           <Svg width={size} height={size}>
-            <Rect x={0} y={0} width={size} height={size} rx={size * 0.04} fill="#F2A541" />
-            <Rect x={pad} y={pad} width={step * 2} height={step * 2} fill="#9A5B2E" stroke="#5A3218" strokeWidth={size * 0.012} />
+            {/* Cadre ambre et plateau en bois, avec un léger relief */}
+            <Defs>
+              <LinearGradient id="cadre" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#F6B85A" />
+                <Stop offset="1" stopColor="#E9962F" />
+              </LinearGradient>
+              <LinearGradient id="bois" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor="#A9653A" />
+                <Stop offset="1" stopColor="#8A4F26" />
+              </LinearGradient>
+            </Defs>
+            <Rect x={0} y={0} width={size} height={size} rx={size * 0.05} fill="url(#cadre)" />
+            <Rect x={size * 0.012} y={size * 0.012} width={size * 0.976} height={size * 0.976} rx={size * 0.045}
+              fill="none" stroke="#FFFFFF" strokeOpacity={0.25} strokeWidth={size * 0.006} />
+            <Rect x={pad} y={pad} width={step * 2} height={step * 2} fill="url(#bois)" stroke="#5A3218" strokeWidth={size * 0.012} />
             {EDGES.map(([a, b]) => {
               const A = pos(a), B = pos(b);
               const win = onWin(a) && onWin(b);
@@ -149,7 +162,12 @@ type PieceProps = {
 
 function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
   const xy = useRef(new Animated.ValueXY({ x: at.x - size / 2, y: at.y - size / 2 })).current;
-  const scale = useRef(new Animated.Value(0.3)).current;
+  // Chute : le pion arrive d'au-dessus et rebondit en se posant.
+  const drop = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.spring(drop, { toValue: 0, friction: 5, tension: 90, useNativeDriver: NATIVE }).start();
+  }, [drop]);
+  const scale = useRef(new Animated.Value(0.7)).current;
   const lastBoard = useRef(boardSize);
 
 
@@ -194,7 +212,13 @@ function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
         backgroundColor: c.fill,
         borderWidth: win || selected ? 4 : 2,
         borderColor: win ? '#FFE066' : selected ? colors.secondary : c.border,
-        transform: [{ translateX: xy.x }, { translateY: xy.y }, { scale }],
+        transform: [
+          { translateX: xy.x },
+          { translateY: xy.y },
+          { translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.3] }) },
+          { scale },
+        ],
+        opacity: drop.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }),
         shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 3 },
         elevation: 5,
       }}

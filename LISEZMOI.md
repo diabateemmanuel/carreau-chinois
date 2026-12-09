@@ -27,10 +27,12 @@ La musique continue pendant tout le match et s'arrête à la fin des 10 parties.
 
 ## Chat vocal (parties en ligne, version navigateur)
 - Bouton micro pendant la partie : le navigateur demande l'autorisation la première fois.
-- Bouton haut-parleur : couper le son de l'adversaire chez soi.
-- La voix va directement d'un joueur à l'autre, chiffrée, sans passer par le serveur, et n'est jamais enregistrée.
-- Sur certains réseaux très fermés (4G d'opérateur, entreprise), un serveur relais TURN peut être nécessaire :
-  le renseigner dans `.env` avec EXPO_PUBLIC_TURN_URL, EXPO_PUBLIC_TURN_USERNAME, EXPO_PUBLIC_TURN_CREDENTIAL.
+- Bouton haut-parleur : couper le son de l'adversaire chez soi. Vumètres : ton micro et la voix de l'adversaire.
+- La voix va directement d'un joueur à l'autre, chiffrée, et n'est jamais enregistrée.
+- Base : lancer `supabase/005_voix.sql` (mise en relation fiable, même sans canaux privés).
+- **Relais (fortement conseillé)** : entre deux réseaux différents (Wi-Fi ↔ 4G), la voix a souvent besoin
+  d'un relais TURN. Gratuit : compte sur metered.ca (Open Relay, 20 Go/mois) → TURN Server → copier
+  l'adresse « credentials » dans `.env` : `EXPO_PUBLIC_METERED_TURN_URL=...`, puis relancer PUBLIER_WEB.bat.
 
 ## Sauvegardé sur l'appareil
 Noms des joueurs, réglages du son, vibrations, historique des 100 derniers matchs (écran Statistiques).
@@ -101,3 +103,14 @@ Le serveur vérifie chaque coup. Si un joueur perd le réseau, la partie reprend
 - Temps réel en canaux privés : seuls les 2 joueurs d'une salle reçoivent et envoient ses messages.
 - Site Web : politique CSP ajoutée par PUBLIER_WEB.bat (scripts du site uniquement, connexion
   seulement vers le serveur Supabase du jeu).
+
+## Avant une exploitation commerciale
+- Compléter les informations de l'éditeur dans `app/legal.tsx` (nom, adresse, contact, responsable).
+- Obtenir et mentionner les autorisations pour chaque musique (titres Himra notamment).
+- Faire relire la page « Confidentialité et mentions » par un juriste selon le pays d'exploitation.
+- Option : un nom de domaine à soi (GitHub Pages > Custom domain).
+
+## Identité visuelle
+- Couleurs : crème #FFF7E8, terracotta #E4572E, ambre #F2A541, bois #9A5B2E, encre #1D1D1F (`src/constants/theme.ts`).
+- Police : Bricolage Grotesque (Google Fonts, licence OFL, usage commercial libre).
+- Partage sur les réseaux : `public/og-image.png`. Installation sur téléphone : `public/manifest.webmanifest`.

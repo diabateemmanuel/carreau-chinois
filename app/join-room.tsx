@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Btn } from '../src/components/Btn';
 import { Screen } from '../src/components/Screen';
 import { useLayout } from '../src/hooks/useLayout';
-import { colors, radius } from '../src/constants/theme';
+import { colors, radius, fonts } from '../src/constants/theme';
 import { joinRoom } from '../src/services/online';
 import { errorText } from '../src/services/supabase';
 
@@ -59,7 +59,7 @@ export default function JoinRoom() {
 const s = StyleSheet.create({
   input: {
     backgroundColor: '#fff', borderRadius: radius, borderWidth: 2, borderColor: colors.border,
-    textAlign: 'center', paddingVertical: 12, fontWeight: '800', color: colors.text,
+    textAlign: 'center', paddingVertical: 12, fontFamily: fonts.heavy, color: colors.text,
   },
-  err: { textAlign: 'center', color: '#A93A18', fontWeight: '700', marginTop: 10 },
+  err: { textAlign: 'center', color: '#A93A18', fontFamily: fonts.bold, marginTop: 10 },
 });

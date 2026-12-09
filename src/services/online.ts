@@ -142,3 +142,51 @@ export function toGameState(g: GameRow, room: RoomRow): GameState {
     history: {},
   };
 }
+
+// ---------------- Chat vocal : mise en relation par la base ----------------
+// Fiable même si les canaux temps réel privés sont indisponibles :
+// temps réel sur la table voice_signals (protégée par RLS) + lecture régulière de secours.
+
+export async function sendVoice(roomId: string, payload: unknown): Promise<void> {
+  const { error } = await supabase.rpc('send_voice', { p_room: roomId, p_payload: payload });
+  if (error) throw error;
+}
+
+export function watchVoice(roomId: string, myId: string, onSignal: (payload: unknown) => void) {
+  let lastId = 0;
+  let live = false;
+  let closed = false;
+  const seen = new Set<number>();
+
+  const deliver = (row: any) => {
+    if (!row || seen.has(row.id) || row.sender === myId || row.room_id !== roomId) return;
+    seen.add(row.id);
+    if (row.id > lastId) lastId = row.id;
+    onSignal(row.payload);
+  };
+
+  // On ignore les signaux déjà présents (anciens appels).
+  const ready = supabase
+    .from('voice_signals').select('id').eq('room_id', roomId).order('id', { ascending: false }).limit(1)
+    .then(({ data }: any) => { if (data?.[0]) lastId = data[0].id; })
+    .catch(() => {});
+
+  const ch = supabase.channel(`voice-db:${roomId}:${myId.slice(0, 8)}`);
+  ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'voice_signals', filter: `room_id=eq.${roomId}` },
+    (p: any) => { ready.then(() => deliver(p.new)); });
+  ch.subscribe((status: string) => { live = status === 'SUBSCRIBED'; });
+
+  // Secours : on relit aussi les nouveaux signaux régulièrement (toutes les 1,2 s si le temps réel
+  // est coupé, toutes les 3,6 s sinon), au cas où un message temps réel se perdrait.
+  let tick = 0;
+  const poll = setInterval(async () => {
+    tick++;
+    if (closed || (live && tick % 3 !== 0)) return;
+    await ready;
+    const { data } = await supabase
+      .from('voice_signals').select('*').eq('room_id', roomId).gt('id', lastId).order('id', { ascending: true }).limit(50);
+    (data ?? []).forEach(deliver);
+  }, 1200);
+
+  return () => { closed = true; clearInterval(poll); supabase.removeChannel(ch); };
+}

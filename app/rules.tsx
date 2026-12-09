@@ -1,12 +1,12 @@
 // Comment jouer : les règles en 3 étapes, avec un petit plateau pour chacune.
 import { View, Text, StyleSheet } from 'react-native';
-import { router } from 'expo-router';
+import { goHome } from '../src/utils/nav';
 import { Screen } from '../src/components/Screen';
 import { Board } from '../src/components/Board';
 import { Btn } from '../src/components/Btn';
 import type { Cell } from '../src/engine/game';
 import type { Point } from '../src/engine/board';
-import { colors, radius } from '../src/constants/theme';
+import { colors, radius, fonts } from '../src/constants/theme';
 
 const B = (s: string): Cell[] => s.split('').map((c) => (c === 'N' ? 1 : c === 'B' ? 2 : null));
 const IDS = Array.from({ length: 9 }, (_, i) => i + 1);
@@ -63,7 +63,7 @@ export default function Rules() {
         <Text style={s.text}>10 parties. On compte les victoires, les nuls et les défaites. Celui qui a le plus de victoires remporte le match.</Text>
       </View>
 
-      <Btn title="Jouer" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ marginTop: 8 }} />
+      <Btn title="Jouer" onPress={goHome} style={{ marginTop: 8 }} />
     </Screen>
   );
 }
@@ -73,7 +73,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.border,
     padding: 16, marginBottom: 12,
   },
-  title: { fontSize: 18, fontWeight: '900', color: colors.text },
-  text: { fontSize: 15, color: colors.text, marginTop: 4, lineHeight: 21 },
+  title: { fontSize: 18, fontFamily: fonts.heavy, color: colors.text },
+  text: { fontFamily: fonts.regular, fontSize: 15, color: colors.text, marginTop: 4, lineHeight: 21 },
   board: { height: 220, marginTop: 12 },
 });

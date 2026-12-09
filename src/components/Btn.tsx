@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View, StyleSheet, Platform, type ViewStyle } from 'react-native';
-import { colors, radius } from '../constants/theme';
+import { colors, radius, fonts } from '../constants/theme';
 
 type Variant = 'solid' | 'dark' | 'outline' | 'ghost';
 
@@ -67,7 +67,7 @@ const s = StyleSheet.create({
   darkEdge: { borderBottomWidth: 3, borderBottomColor: '#000' },
   outline: { borderWidth: 2, borderColor: colors.text },
   disabled: { opacity: 0.35 },
-  pressed: { transform: [{ translateY: 1 }], opacity: 0.9 },
-  txt: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  txtSm: { fontSize: 14 },
+  pressed: { transform: [{ translateY: 1 }, { scale: 0.97 }], opacity: 0.92 },
+  txt: { color: '#fff', fontSize: 17, fontFamily: fonts.bold },
+  txtSm: { fontFamily: fonts.regular, fontSize: 14 },
 });

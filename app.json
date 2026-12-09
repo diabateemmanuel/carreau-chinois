@@ -40,7 +40,8 @@
           "backgroundColor": "#FFF7E8"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "icon": "./assets/images/icon.png"
   }

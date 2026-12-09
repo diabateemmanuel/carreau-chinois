@@ -6,7 +6,7 @@ import * as Linking from 'expo-linking';
 import { Btn } from '../src/components/Btn';
 import { Screen } from '../src/components/Screen';
 import { useLayout } from '../src/hooks/useLayout';
-import { colors } from '../src/constants/theme';
+import { colors, fonts } from '../src/constants/theme';
 import { createRoom, getRoomByCode, watchRoom, type RoomRow } from '../src/services/online';
 import { ensureSession, errorText } from '../src/services/supabase';
 
@@ -93,10 +93,10 @@ export default function CreateRoom() {
 }
 
 const s = StyleSheet.create({
-  label: { textAlign: 'center', color: colors.muted, fontSize: 15 },
-  code: { textAlign: 'center', fontWeight: '900', color: colors.text, marginVertical: 6 },
-  info: { textAlign: 'center', fontSize: 15, color: colors.muted },
+  label: { textAlign: 'center', color: colors.muted, fontFamily: fonts.regular, fontSize: 15 },
+  code: { textAlign: 'center', fontFamily: fonts.heavy, color: colors.text, marginVertical: 6 },
+  info: { textAlign: 'center', fontFamily: fonts.regular, fontSize: 15, color: colors.muted },
   wait: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 18 },
-  waitTxt: { color: colors.muted, fontSize: 14 },
-  err: { textAlign: 'center', fontSize: 16, color: '#A93A18', fontWeight: '700' },
+  waitTxt: { color: colors.muted, fontFamily: fonts.regular, fontSize: 14 },
+  err: { textAlign: 'center', fontSize: 16, color: '#A93A18', fontFamily: fonts.bold },
 });

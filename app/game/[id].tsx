@@ -4,7 +4,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, Platform } from 'react-native';
 import { FadeIn } from '../../src/components/FadeIn';
+import { Pulse } from '../../src/components/Pulse';
+import { Confetti } from '../../src/components/Confetti';
 import { Icon } from '../../src/components/Icon';
+import { goHome } from '../../src/utils/nav';
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Board, PLAYER_COLORS } from '../../src/components/Board';
 import { MusicControls } from '../../src/components/MusicControls';
@@ -15,7 +18,7 @@ import { useOnlineGame } from '../../src/hooks/useOnlineGame';
 import { onPlayerJoined, onGameOver, resetGameAudio } from '../../src/audio/audioEvents';
 import { stopMusic } from '../../src/audio/backgroundMusic';
 import { loserOf, RULES, type Player } from '../../src/engine/game';
-import { colors, radius } from '../../src/constants/theme';
+import { colors, radius, fonts } from '../../src/constants/theme';
 import { useLayout } from '../../src/hooks/useLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../../src/store/settings';
@@ -39,7 +42,7 @@ export default function Game() {
   // Joueur qui tient cet appareil (null en partie à deux sur le même appareil).
   const myPlayer: Player | null = isAI ? 1 : isOnline ? online.me : null;
   const names: Record<Player, string> = isAI
-    ? { 1: 'Toi', 2: `Ordi · ${level}` }
+    ? { 1: 'Toi', 2: `Ordi (${level})` }
     : isOnline
       ? (online.me === 1 ? { 1: 'Toi', 2: 'Adversaire' } : { 1: 'Adversaire', 2: 'Toi' })
       : { 1: settings.name1.trim() || 'Noir', 2: settings.name2.trim() || 'Bois' };
@@ -98,7 +101,7 @@ export default function Game() {
     const a = leaveAction;
     setLeaveAction(null);
     if (a) navigation.dispatch(a);
-    else router.back();
+    else goHome();
   };
 
   // Bilan du match
@@ -149,6 +152,7 @@ export default function Game() {
 
   const start = () => {
     setStarted(true);
+    if (isOnline) online.voice.unlock(); // appui = autorisation de jouer la voix de l'adversaire (iPhone)
     onPlayerJoined(gameKey); // son d'arrivée + musique (lancés par un appui : OK sur le Web)
   };
 
@@ -217,14 +221,18 @@ export default function Game() {
       </View>
       <View style={[s.players, wide && { flexDirection: 'column' }]}>
         {([1, 2] as Player[]).map((p) => (
-          <View key={p} style={[s.player, small && { padding: 7 }, state.turn === p && state.status === 'playing' && s.active]}>
+          <Pulse
+            key={p}
+            on={started && state.turn === p && state.status === 'playing'}
+            amount={0.025}
+            style={[s.player, small && { padding: 7 }, state.turn === p && state.status === 'playing' && s.active]}
+          >
             <View style={[s.chip, { backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }]} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[s.pname, { fontSize: 15 * k }]} numberOfLines={1}>{names[p]}</Text>
-              <Text style={s.pinfo} numberOfLines={1}>{wins(p)} V · {draws} N · {losses(p)} D</Text>
-            </View>
-            {/* Pions qui restent à poser */}
-            <View style={s.stock} accessibilityLabel={`${left(p)} pions à poser`}>
+              <View style={s.nameRow}>
+                <Text style={[s.pname, { fontSize: 15 * k, flex: 1 }]} numberOfLines={1}>{names[p]}</Text>
+                {/* Pions qui restent à poser */}
+                <View style={s.stock} accessibilityLabel={`${left(p)} pions à poser`}>
               {[0, 1, 2].map((i) => (
                 <View
                   key={i}
@@ -236,14 +244,19 @@ export default function Game() {
                   ]}
                 />
               ))}
+                </View>
+              </View>
+              <Text style={s.pinfo} numberOfLines={1}>{wins(p)} V   {draws} N   {losses(p)} D</Text>
             </View>
-          </View>
+          </Pulse>
         ))}
       </View>
 
-      <Text style={[s.hint, { fontSize: 16 * k }, wide && { textAlign: 'left' }]}>
-        {state.status === 'playing' ? hintTxt : resultTitle}
-      </Text>
+      <FadeIn key={state.status === 'playing' ? hintTxt : resultTitle} duration={200} from={6} scale={1}>
+        <Text style={[s.hint, { fontSize: 16 * k }, wide && { textAlign: 'left' }]}>
+          {state.status === 'playing' ? hintTxt : resultTitle}
+        </Text>
+      </FadeIn>
 
       {isOnline && started && online.ready && (
         <VoiceBar {...online.voice} opponentOnline={online.opponentOnline} />
@@ -279,7 +292,9 @@ export default function Game() {
     </>
   );
 
+  const celebrate = started && state.status === 'won' && (!myPlayer || state.winner === myPlayer);
   const board = (
+    <View style={{ flex: 1 }}>
     <Board
       ids={ids}
       last={last}
@@ -291,6 +306,13 @@ export default function Game() {
       disabled={!started || state.status !== 'playing' || !humanTurn}
       onPressPoint={press}
     />
+      {celebrate && (
+        <Confetti
+          key={gameKey}
+          colors={[PLAYER_COLORS[state.winner as Player].fill, '#FFE066', '#E4572E', '#F2A541', '#2E86AB']}
+        />
+      )}
+    </View>
   );
 
   return (
@@ -302,7 +324,7 @@ export default function Game() {
       ]}
     >
       <Stack.Screen
-        options={{ title: isAI ? `Contre l’ordi · ${level}` : isOnline ? `Salle ${roomId}` : 'Partie à deux' }}
+        options={{ title: isAI ? `Contre l’ordi (${level})` : isOnline ? `Salle ${roomId}` : 'Partie à deux' }}
       />
       {wide ? (
         // Paysage / tablette / ordinateur : plateau à gauche, infos à droite.
@@ -326,11 +348,11 @@ export default function Game() {
       <Modal transparent visible={!started} animationType="fade" supportedOrientations={['portrait', 'landscape']}>
         <View style={s.overlay}>
           <View style={s.card}>
-            <Text style={[s.cardTitle, { fontSize: 24 * k }]}>{isAI ? `Contre l’ordi · ${level}` : roomId === 'local' ? 'Partie à deux' : `Salle ${roomId}`}</Text>
+            <Text style={[s.cardTitle, { fontSize: 24 * k }]}>{isAI ? `Contre l’ordi (${level})` : roomId === 'local' ? 'Partie à deux' : `Salle ${roomId}`}</Text>
             {isOnline && online.error && !online.room ? (
               <>
                 <Text style={s.cardTxt}>{online.error}</Text>
-                <Btn title="Retour" onPress={() => { allowLeave.current = true; router.back(); }} />
+                <Btn title="Retour à l’accueil" onPress={() => { allowLeave.current = true; goHome(); }} />
               </>
             ) : (
               <>
@@ -342,6 +364,13 @@ export default function Game() {
                       : 'Chacun pose ses 3 pions à son tour. Trois pions alignés, c’est gagné. Sinon, match nul.'}
                 </Text>
                 <Btn title="Commencer" disabled={isOnline && !online.ready} onPress={start} />
+                <Btn
+                  title="Accueil"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon name="home" size={16} color={colors.text} />}
+                  onPress={() => { allowLeave.current = true; goHome(); }}
+                />
               </>
             )}
           </View>
@@ -356,7 +385,7 @@ export default function Game() {
           <FadeIn style={s.drawBox}>
             <Text style={s.drawTitle}>{resultTitle}</Text>
             <Text style={s.drawTxt}>{resultWhy}</Text>
-            <Text style={s.drawScore}>{wins(1)} – {wins(2)}  ·  partie {played}/{MATCH_LENGTH}</Text>
+            <Text style={s.drawScore}>{wins(1)} – {wins(2)}, partie {played} sur {MATCH_LENGTH}</Text>
             <Text style={s.drawSkip}>{Platform.OS === 'web' ? 'Clique pour continuer' : 'Touche pour continuer'}</Text>
           </FadeIn>
         </Pressable>
@@ -378,7 +407,7 @@ export default function Game() {
       <Modal transparent visible={started && matchOver} animationType="slide" supportedOrientations={['portrait', 'landscape']}>
         <View style={s.overlay}>
           <View style={s.card}>
-            <Text style={s.cardSub}>Fin du match · {MATCH_LENGTH} parties</Text>
+            <Text style={s.cardSub}>Fin du match, {MATCH_LENGTH} parties jouées</Text>
             <Text style={[s.cardTitle, { fontSize: 26 * k }]}>
               {matchWinner
                 ? myPlayer ? (matchWinner === myPlayer ? 'Tu remportes le match' : `${otherLabel} remporte le match`) : `${names[matchWinner]} remporte le match`
@@ -395,7 +424,7 @@ export default function Game() {
                 <View key={p} style={[s.tr, matchWinner === p && { backgroundColor: '#FFE9DF' }]}>
                   <View style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={[s.chip, { width: 18, height: 18, backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }]} />
-                    <Text style={[s.td, { textAlign: 'left', fontWeight: '800' }]}>{names[p]}</Text>
+                    <Text style={[s.td, { textAlign: 'left', fontFamily: fonts.heavy }]}>{names[p]}</Text>
                   </View>
                   <Text style={s.td}>{wins(p)}</Text>
                   <Text style={s.td}>{draws}</Text>
@@ -404,7 +433,12 @@ export default function Game() {
               ))}
             </View>
             <Btn title="Nouveau match" onPress={newMatch} />
-            <Btn title="Menu" variant="outline" onPress={() => { allowLeave.current = true; router.back(); }} />
+            <Btn
+              title="Accueil"
+              variant="outline"
+              icon={<Icon name="home" size={17} color={colors.text} />}
+              onPress={() => { allowLeave.current = true; goHome(); }}
+            />
           </View>
         </View>
       </Modal>
@@ -425,35 +459,36 @@ const s = StyleSheet.create({
   },
   active: { borderColor: colors.primary, backgroundColor: '#FFE9DF' },
   chip: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
-  pname: { fontWeight: '800', color: colors.text },
-  pinfo: { fontSize: 12, color: colors.muted },
-  hint: { textAlign: 'center', fontSize: 16, fontWeight: '700', color: colors.text },
+  pname: { fontFamily: fonts.heavy, color: colors.text },
+  pinfo: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  hint: { textAlign: 'center', fontSize: 16, fontFamily: fonts.bold, color: colors.text },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 400, maxHeight: '100%', backgroundColor: colors.bg, borderRadius: 20, padding: 22, gap: 12 },
-  cardTitle: { fontSize: 24, fontWeight: '900', textAlign: 'center', color: colors.primary },
-  cardTxt: { fontSize: 15, textAlign: 'center', color: colors.text },
+  cardTitle: { fontSize: 24, fontFamily: fonts.heavy, textAlign: 'center', color: colors.primary },
+  cardTxt: { fontFamily: fonts.regular, fontSize: 15, textAlign: 'center', color: colors.text },
   drawWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   drawBox: {
     backgroundColor: 'rgba(29,29,31,0.92)', paddingVertical: 16, paddingHorizontal: 22,
     borderRadius: 16, maxWidth: 360, gap: 4,
   },
-  drawTitle: { color: '#fff', fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  drawScore: { color: '#FFE066', fontSize: 15, fontWeight: '800', textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
-  drawSkip: { color: '#B9AE9B', fontSize: 12, textAlign: 'center', marginTop: 2 },
-  drawTxt: { color: '#E8DCC6', fontSize: 15, textAlign: 'center' },
-  offline: { textAlign: 'center', fontSize: 13, fontWeight: '700', color: '#A93A18' },
+  drawTitle: { color: '#fff', fontSize: 22, fontFamily: fonts.heavy, textAlign: 'center' },
+  drawScore: { color: '#FFE066', fontSize: 15, fontFamily: fonts.heavy, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
+  drawSkip: { color: '#B9AE9B', fontFamily: fonts.regular, fontSize: 12, textAlign: 'center', marginTop: 2 },
+  drawTxt: { color: '#E8DCC6', fontFamily: fonts.regular, fontSize: 15, textAlign: 'center' },
+  offline: { textAlign: 'center', fontSize: 13, fontFamily: fonts.bold, color: '#A93A18' },
   tools: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
-  keys: { fontSize: 12, color: colors.muted },
-  stock: { flexDirection: 'row', gap: 3 },
+  keys: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  stock: { flexDirection: 'row', gap: 3, marginLeft: 6 },
+  nameRow: { flexDirection: 'row', alignItems: 'center' },
   stockDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
-  cardSub: { fontSize: 13, textAlign: 'center', color: colors.muted, fontWeight: '600' },
+  cardSub: { fontSize: 13, textAlign: 'center', color: colors.muted, fontFamily: fonts.semi },
   progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  progressTxt: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  progressTxt: { fontSize: 13, fontFamily: fonts.bold, color: colors.muted },
   dots: { flexDirection: 'row', gap: 5, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
   table: { borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: '#fff' },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, paddingHorizontal: 12 },
-  td: { flex: 1, textAlign: 'center', fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
-  th: { fontSize: 13, fontWeight: '800', color: colors.muted },
-  score: { fontSize: 34, fontWeight: '900', textAlign: 'center', color: colors.text, fontVariant: ['tabular-nums'] },
+  td: { flex: 1, textAlign: 'center', fontFamily: fonts.regular, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
+  th: { fontSize: 13, fontFamily: fonts.heavy, color: colors.muted },
+  score: { fontSize: 34, fontFamily: fonts.heavy, textAlign: 'center', color: colors.text, fontVariant: ['tabular-nums'] },
 });

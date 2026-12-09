@@ -1,6 +1,6 @@
 import Svg, { Path, Rect, Line } from 'react-native-svg';
 
-export type IconName = 'play' | 'pause' | 'next' | 'minus' | 'plus' | 'mic' | 'micOff' | 'speaker' | 'speakerOff' | 'undo' | 'bulb';
+export type IconName = 'play' | 'pause' | 'next' | 'minus' | 'plus' | 'mic' | 'micOff' | 'speaker' | 'speakerOff' | 'undo' | 'bulb' | 'home' | 'back';
 
 export function Icon({ name, size = 18, color = '#fff' }: { name: IconName; size?: number; color?: string }) {
   return (
@@ -48,6 +48,12 @@ export function Icon({ name, size = 18, color = '#fff' }: { name: IconName; size
           <Rect x={9} y={17.5} width={6} height={2} rx={1} fill={color} />
           <Rect x={10} y={20.5} width={4} height={1.6} rx={0.8} fill={color} />
         </>
+      )}
+      {name === 'home' && (
+        <Path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill={color} />
+      )}
+      {name === 'back' && (
+        <Path d="M15 5l-7 7 7 7" stroke={color} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       )}
       {name === 'minus' && <Rect x={4} y={10.5} width={16} height={3} rx={1.5} fill={color} />}
       {name === 'plus' && (
