@@ -213,6 +213,7 @@ export const reactionText = (code: string) => REACTIONS.find((r) => r.code === c
 
 export async function sendReaction(roomId: string, code: ReactionCode): Promise<void> {
   const { error } = await supabase.rpc('send_reaction', { p_room: roomId, p_code: code });
+  if ((error as any)?.code === 'PGRST202') throw new Error('Réactions indisponibles : lance supabase/007_reactions.sql dans Supabase.');
   if (error) throw error;
 }
 

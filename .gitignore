@@ -1,4 +1,5 @@
-node_modules/
+# Seulement le node_modules du projet : celui de docs/assets contient les polices du site.
+/node_modules/
 .expo/
 dist/
 web-build/
