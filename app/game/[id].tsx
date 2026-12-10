@@ -1,7 +1,7 @@
 // Écran de partie.
 // id "local" = 2 joueurs sur le même appareil, id "ai" = contre l'ordinateur (?level=facile|moyen|difficile).
 // Tout autre id = code d'une salle en ligne (Supabase, temps réel).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, Platform, TextInput, ScrollView } from 'react-native';
 import { updateSettings } from '../../src/store/settings';
 import { cleanName, setMyName } from '../../src/services/online';
@@ -21,13 +21,15 @@ import { useLocalGame } from '../../src/hooks/useLocalGame';
 import { useOnlineGame } from '../../src/hooks/useOnlineGame';
 import { onPlayerJoined, onGameOver, resetGameAudio } from '../../src/audio/audioEvents';
 import { stopMusic } from '../../src/audio/backgroundMusic';
-import { loserOf, RULES, type Player } from '../../src/engine/game';
+import { loserOf, newGame, other, RULES, type Player } from '../../src/engine/game';
 import { colors, radius, fonts } from '../../src/constants/theme';
 import { useLayout } from '../../src/hooks/useLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../../src/store/settings';
 import { addMatch } from '../../src/store/history';
-import type { Level } from '../../src/engine/ai';
+import { saveOngoing, clearOngoing, useOngoing } from '../../src/store/ongoing';
+import { analyzeMoves, type Level } from '../../src/engine/ai';
+import { isCoachName } from '../../src/utils/coach';
 
 const LEVELS: Level[] = ['facile', 'moyen', 'difficile'];
 
@@ -59,10 +61,13 @@ const MATCH_LENGTH = 10;
 type Outcome = Player | 'N';
 
 export default function Game() {
-  const { id, level: lv } = useLocalSearchParams<{ id: string; level?: string }>();
-  const roomId = String(id ?? 'local');
+  const { id, level: lv, reprendre } = useLocalSearchParams<{ id: string; level?: string; reprendre?: string }>();
+  // Un lien ne peut afficher qu'un vrai code de salle (6 caractères A-Z, 2-9) : pas de texte arbitraire.
+  const rawId = String(id ?? 'local');
+  const badLink = rawId !== 'ai' && rawId !== 'local' && !/^[A-Z2-9]{6}$/.test(rawId);
+  const roomId = badLink ? 'local' : rawId;
   const isAI = roomId === 'ai';
-  const isOnline = !isAI && roomId !== 'local';
+  const isOnline = !badLink && !isAI && roomId !== 'local';
   const level: Level = LEVELS.includes(lv as Level) ? (lv as Level) : 'moyen';
   const settings = useSettings();
   const online = useOnlineGame(isOnline ? roomId : null);
@@ -106,6 +111,30 @@ export default function Game() {
   const gameKey = isOnline ? `online#${online.gameId}` : `${roomId}#${round}`;
   const counted = useRef<string | null>(null);
 
+  // ---------- Match en cours sauvegardé (pour le reprendre plus tard) ----------
+  const saved = useOngoing();
+  const savedHere =
+    saved && !isOnline && !badLink && saved.mode === (isAI ? 'ai' : 'local') && (!isAI || saved.level === level) && saved.results.length < MATCH_LENGTH
+      ? saved : null;
+  const resume = () => {
+    if (!savedHere) return;
+    const f = savedHere.first ?? 1;
+    setResults(savedHere.results);
+    setRound(savedHere.round ?? 1);
+    local.restore(savedHere.state ?? newGame(f), f);
+    setStarted(true);
+    onPlayerJoined(`${roomId}#resume`);
+  };
+  // Lien « Reprendre » de l'accueil : on reprend directement.
+  const autoResumed = useRef(false);
+  useEffect(() => {
+    if (reprendre === '1' && savedHere && !started && !autoResumed.current) {
+      autoResumed.current = true;
+      resume();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reprendre, savedHere, started]);
+
   // Arrêt de la musique en quittant l'écran.
   useEffect(() => () => { stopMusic(); }, []);
 
@@ -126,11 +155,44 @@ export default function Game() {
     return () => doc.removeEventListener('keydown', onKey);
   }, []);
 
-  // Quitter un match commencé : on demande confirmation.
+  // Sauvegarde après chaque coup (local et contre l'ordi) ; en ligne, on retient la salle.
+  useEffect(() => {
+    if (!started || badLink) return;
+    if (isOnline) {
+      if (!online.ready) return;
+      const over = online.outcomes.length >= MATCH_LENGTH && state.status !== 'playing';
+      if (over) clearOngoing();
+      else saveOngoing({ mode: 'online', code: roomId, names: { 1: names[1], 2: names[2] }, results: [] });
+      return;
+    }
+    if (localResults.length >= MATCH_LENGTH) { clearOngoing(); return; }
+    const isPlaying = state.status === 'playing';
+    if (localResults.length === 0 && isPlaying && state.placed[1] + state.placed[2] === 0) return; // rien à garder encore
+    saveOngoing({
+      mode: isAI ? 'ai' : 'local',
+      level: isAI ? level : undefined,
+      names: { 1: names[1], 2: names[2] },
+      results: localResults,
+      // Partie terminée mais pas encore enchaînée : on reprendra à la suivante.
+      state: isPlaying ? state : undefined,
+      first: isPlaying ? local.first : other(local.first),
+      round: isPlaying ? round : round + 1,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, localResults, started, online.ready, online.outcomes.length]);
+
+  // Salle fermée ou introuvable : on oublie le rappel « partie en cours ».
+  useEffect(() => {
+    if (isOnline && !online.loading && online.error && !online.room && saved?.code === roomId) clearOngoing();
+  }, [isOnline, online.loading, online.error, online.room, saved?.code, roomId]);
+
+  // Quitter un match commencé : on demande ce qu'il faut faire (reprendre plus tard ou abandonner).
   const navigation = useNavigation();
   const [leaveAction, setLeaveAction] = useState<any>(null);
   const allowLeave = useRef(false);
-  const inProgress = !isOnline && started && results.length < MATCH_LENGTH && (results.length > 0 || state.placed[1] + state.placed[2] > 0);
+  const inProgress = isOnline
+    ? started && online.ready && !(results.length >= MATCH_LENGTH && state.status !== 'playing')
+    : started && results.length < MATCH_LENGTH && (results.length > 0 || state.placed[1] + state.placed[2] > 0);
   useEffect(() => {
     const unsub = navigation.addListener('beforeRemove', (e: any) => {
       if (allowLeave.current || !inProgress) return;
@@ -139,7 +201,8 @@ export default function Game() {
     });
     return unsub;
   }, [navigation, inProgress]);
-  const leave = () => {
+  const leave = (abandon = false) => {
+    if (abandon) clearOngoing();
     allowLeave.current = true;
     const a = leaveAction;
     setLeaveAction(null);
@@ -338,6 +401,19 @@ export default function Game() {
     </View>
   ) : null;
 
+  // Mode coach (nom secret) : seulement contre l'ordi et en ligne, sur l'appareil du joueur concerné.
+  const coachOn = (isAI || isOnline) && started && isCoachName(settings.myName);
+  const coachTurn = coachOn && playing && humanTurn && !thinking;
+  const tips = useMemo(() => {
+    if (!coachTurn) return null;
+    const a = analyzeMoves(state);
+    const free = state.board.filter((c) => c === null).length;
+    // Si tous les coups se valent, on n'affiche pas de point « meilleur coup ».
+    const best = a.canForceWin || a.best.length < free ? a.best : [];
+    return { win: a.win, block: a.block, best, forced: a.canForceWin };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachTurn, state.board.join(','), state.turn]);
+
   const celebrate = started && state.status === 'won' && (!myPlayer || state.winner === myPlayer);
   const board = (
     <View style={{ flex: 1 }}>
@@ -345,6 +421,7 @@ export default function Game() {
         ids={ids}
         last={last}
         hint={hint}
+        tips={tips}
         turn={state.turn}
         board={state.board}
         selected={selected}
@@ -364,6 +441,17 @@ export default function Game() {
   const PANEL = 360;
   const GAP = 40;
   const boardSize = Math.max(0, Math.floor(Math.min(area.h, area.w - PANEL - GAP, 660)));
+
+  if (badLink) {
+    return (
+      <View style={[s.wrap, { justifyContent: 'center', padding: 24, gap: 14 }]}>
+        <Stack.Screen options={{ title: 'Lien invalide' }} />
+        <Text style={[s.cardTitle, { fontSize: 22 * k }]}>Ce lien de salle n’est pas valide</Text>
+        <Text style={s.cardTxt}>Un code de salle compte 6 caractères. Demande un nouveau lien à ton adversaire.</Text>
+        <Btn title="Retour à l’accueil" onPress={() => { allowLeave.current = true; goHome(); }} />
+      </View>
+    );
+  }
 
   return (
     <View
@@ -438,7 +526,21 @@ export default function Game() {
                     <Text style={s.vs}>contre {online.opponentName || 'ton adversaire'}</Text>
                   )}
                 </View>
-                <Btn title="Commencer" disabled={isOnline && !online.ready} onPress={start} />
+                {savedHere && (
+                  <View style={s.resumeBox}>
+                    <Text style={s.resumeTitle}>Match en cours</Text>
+                    <Text style={s.resumeTxt}>
+                      {savedHere.names[1]} {savedHere.results.filter((r) => r === 1).length} – {savedHere.results.filter((r) => r === 2).length} {savedHere.names[2]}, partie {Math.min(savedHere.results.length + 1, MATCH_LENGTH)} sur {MATCH_LENGTH}
+                    </Text>
+                    <Btn title="Reprendre ce match" variant="dark" onPress={resume} />
+                  </View>
+                )}
+                <Btn
+                  title={savedHere ? 'Nouveau match' : 'Commencer'}
+                  variant={savedHere ? 'outline' : 'solid'}
+                  disabled={isOnline && !online.ready}
+                  onPress={() => { if (savedHere) clearOngoing(); start(); }}
+                />
                 <Btn
                   title="Accueil"
                   variant="ghost"
@@ -452,14 +554,19 @@ export default function Game() {
         </View>
       </Modal>
 
-      {/* Confirmation pour quitter */}
+      {/* Quitter pendant un match : continuer, mettre en pause ou abandonner */}
       <Modal transparent visible={!!leaveAction} animationType="fade" supportedOrientations={['portrait', 'landscape']}>
         <View style={s.overlay}>
           <View style={s.card}>
-            <Text style={[s.cardTitle, { fontSize: 22 * k }]}>Quitter le match ?</Text>
-            <Text style={s.cardTxt}>Le match en cours ({played}/{MATCH_LENGTH}) ne sera pas enregistré.</Text>
-            <Btn title="Continuer à jouer" onPress={() => setLeaveAction(null)} />
-            <Btn title="Quitter" variant="outline" onPress={leave} />
+            <Text style={[s.cardTitle, { fontSize: 22 * k }]}>Une partie est en cours</Text>
+            <Text style={s.cardTxt}>
+              {isOnline
+                ? `Tu es dans la salle ${roomId} contre ${names[online.me === 1 ? 2 : 1]}. Si tu sors, tu pourras revenir depuis l’accueil tant que la salle est ouverte.`
+                : `Partie ${Math.min(played + 1, MATCH_LENGTH)} sur ${MATCH_LENGTH}, score ${wins(1)} – ${wins(2)}. Le match est sauvegardé : tu pourras le reprendre depuis l’accueil.`}
+            </Text>
+            <Btn title="Continuer la partie" onPress={() => setLeaveAction(null)} />
+            <Btn title="Sortir, reprendre plus tard" variant="outline" onPress={() => leave(false)} />
+            <Btn title={isOnline ? 'Quitter la salle' : 'Abandonner le match'} variant="ghost" size="sm" onPress={() => leave(true)} />
           </View>
         </View>
       </Modal>
@@ -556,6 +663,9 @@ const s = StyleSheet.create({
   onlineBox: { gap: 8 },
   offline: { textAlign: 'center', fontSize: 13, fontFamily: fonts.bold, color: '#A93A18' },
   // Fenêtres
+  resumeBox: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 2, borderColor: colors.text, padding: 12, gap: 6 },
+  resumeTitle: { fontFamily: fonts.heavy, fontSize: 15, color: colors.text },
+  resumeTxt: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 400, maxHeight: '100%', backgroundColor: colors.bg, borderRadius: 20, padding: 22, gap: 12 },
   cardTitle: { fontSize: 24, fontFamily: fonts.heavy, textAlign: 'center', color: colors.primary },

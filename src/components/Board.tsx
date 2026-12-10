@@ -23,13 +23,14 @@ type Props = {
   targets: Point[];
   winLine: Point[] | null;
   hint?: Point | null;       // case conseillée (bouton indice)
+  tips?: { win: Point[]; block: Point[]; best: Point[]; forced?: boolean } | null; // conseils discrets (mode coach)
   turn?: Player;             // joueur dont c'est le tour (pour l'aperçu de l'indice)
   last?: { from: Point | null; to: Point } | null; // dernier coup joué
   disabled?: boolean;
   onPressPoint: (p: Point) => void;
 };
 
-export function Board({ board, ids, winLine, hint = null, last = null, turn = 1, disabled, onPressPoint }: Props) {
+export function Board({ board, ids, winLine, hint = null, tips = null, last = null, turn = 1, disabled, onPressPoint }: Props) {
   const [size, setSize] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -91,6 +92,16 @@ export function Board({ board, ids, winLine, hint = null, last = null, turn = 1,
                   <MarkView key={ids[p] ?? p} player={owner} size={cell * 0.78} win={!!winLine?.includes(p)} />
                 ) : hint === p ? (
                   <View style={{ opacity: 0.35 }}><Mark player={turn} size={cell * 0.6} color="#B8860B" /></View>
+                ) : tips && (tips.win.includes(p) || tips.block.includes(p) || tips.best.includes(p)) ? (
+                  // Petit point discret : vert = gagne tout de suite, rouge = à bloquer,
+                  // or = mène à une victoire forcée, gris = meilleur coup (vers le nul).
+                  <View
+                    style={[
+                      s.tip,
+                      { width: cell * 0.12, height: cell * 0.12, borderRadius: cell * 0.06 },
+                      tips.win.includes(p) ? s.tipWin : tips.block.includes(p) ? s.tipBlock : tips.forced ? s.tipForced : s.tipBest,
+                    ]}
+                  />
                 ) : null}
               </Pressable>
             );
@@ -169,4 +180,9 @@ const s = StyleSheet.create({
   hover: { backgroundColor: 'rgba(242,165,65,0.16)' },
   last: { backgroundColor: 'rgba(242,165,65,0.12)' },
   hint: { backgroundColor: 'rgba(255,224,102,0.35)' },
+  tip: { position: 'absolute', right: '12%', bottom: '12%' },
+  tipWin: { backgroundColor: '#2E9E5B' },
+  tipBlock: { backgroundColor: '#C0392B' },
+  tipBest: { backgroundColor: '#8A7F6E' },
+  tipForced: { backgroundColor: '#D4A017' },
 });

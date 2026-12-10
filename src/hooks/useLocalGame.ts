@@ -123,6 +123,17 @@ export function useLocalGame(opts: { ai?: Level | null; active?: boolean } = {})
     setUndoStack([]);
   };
 
+  /** Reprend une partie sauvegardée (les symboles déjà posés réapparaissent tels quels). */
+  const restore = useCallback((s: GameState, f: Player) => {
+    setFirst(f);
+    setState(s);
+    setIds(s.board.map((c) => (c ? nextId.current++ : null)));
+    setLast(null);
+    setSelected(null);
+    setHint(null);
+    setUndoStack([]);
+  }, []);
+
   /** Partie suivante : celui qui n'a pas commencé commence. */
   const rematch = useCallback(() => clear(other(first)), [first]);
 
@@ -135,6 +146,6 @@ export function useLocalGame(opts: { ai?: Level | null; active?: boolean } = {})
 
   return {
     state, ids, last, selected, targets, hint, thinking, humanTurn,
-    press, rematch, draw, undo, canUndo, showHint,
+    press, rematch, draw, undo, canUndo, showHint, restore, first,
   };
 }

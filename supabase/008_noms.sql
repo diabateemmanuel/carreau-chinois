@@ -1,5 +1,5 @@
 -- ============================================================
--- Carreau Chinois Online · mise à jour 008 : noms des joueurs
+-- Carreau Chinois Online · mise à jour 008 : noms des joueurs et confidentialité des profils
 -- À coller dans Supabase > SQL Editor, puis "Run". (On peut le relancer sans risque.)
 -- Le serveur refuse désormais les noms avec des caractères invisibles ou qui
 -- inversent le sens du texte (utilisés pour usurper ou piéger un affichage),
@@ -29,3 +29,17 @@ alter table public.profiles add constraint profiles_username_propre check (
 
 alter table public.profiles drop constraint if exists profiles_sans_avatar;
 alter table public.profiles add constraint profiles_sans_avatar check (avatar_url is null);
+
+-- 3. Profils : chacun ne voit que son nom et celui de ses adversaires
+-- (avant, n'importe quel joueur pouvait lister les noms de tout le monde).
+drop policy if exists "profils lisibles" on public.profiles;
+drop policy if exists "profils : moi et mes adversaires" on public.profiles;
+create policy "profils : moi et mes adversaires" on public.profiles for select to authenticated
+  using (
+    id = (select auth.uid())
+    or exists (
+      select 1 from public.rooms r
+      where (r.host_id = (select auth.uid()) and r.guest_id = profiles.id)
+         or (r.guest_id = (select auth.uid()) and r.host_id = profiles.id)
+    )
+  );

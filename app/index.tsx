@@ -7,6 +7,9 @@ import { FadeIn } from '../src/components/FadeIn';
 import { DemoBoard } from '../src/components/DemoBoard';
 import { useLayout } from '../src/hooks/useLayout';
 import { colors, fonts } from '../src/constants/theme';
+import { useState } from 'react';
+import { useOngoing, clearOngoing, ongoingLabel, type Ongoing } from '../src/store/ongoing';
+import { Mark } from '../src/components/Mark';
 
 const web = Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null;
 
@@ -23,7 +26,48 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
+/** Rappel d'un match en cours, avec Reprendre / Abandonner (confirmation en 2 temps). */
+function OngoingBanner({ o }: { o: Ongoing }) {
+  const [sure, setSure] = useState(false);
+  const w1 = o.results.filter((r) => r === 1).length;
+  const w2 = o.results.filter((r) => r === 2).length;
+  const resume = () =>
+    o.mode === 'online'
+      ? router.push(`/game/${o.code}`)
+      : router.push({ pathname: '/game/[id]', params: o.mode === 'ai' ? { id: 'ai', level: o.level!, reprendre: '1' } : { id: 'local', reprendre: '1' } });
+  return (
+    <View style={s.ongoing} accessibilityRole="summary">
+      <View style={s.ongoingHead}>
+        <View style={s.ongoingDot} />
+        <Text style={s.ongoingTitle}>Partie en cours</Text>
+      </View>
+      <Text style={s.ongoingWhat}>{ongoingLabel(o)}</Text>
+      {o.mode !== 'online' && (
+        <View style={s.ongoingScore}>
+          <Mark player={1} size={14} />
+          <Text style={s.ongoingTxt} numberOfLines={1}>{o.names[1]} {w1} – {w2} {o.names[2]}</Text>
+          <Mark player={2} size={14} />
+          <Text style={s.ongoingMuted}>· partie {Math.min(o.results.length + 1, 10)} sur 10</Text>
+        </View>
+      )}
+      {sure ? (
+        <View style={s.ongoingBtns}>
+          <Text style={[s.ongoingTxt, { flexBasis: '100%' }]}>Abandonner ce match ? Il ne sera pas enregistré.</Text>
+          <Btn title="Oui, abandonner" size="sm" variant="dark" onPress={clearOngoing} />
+          <Btn title="Non" size="sm" variant="ghost" onPress={() => setSure(false)} />
+        </View>
+      ) : (
+        <View style={s.ongoingBtns}>
+          <Btn title="Reprendre" size="sm" onPress={resume} />
+          <Btn title={o.mode === 'online' ? 'Oublier' : 'Abandonner'} size="sm" variant="ghost" onPress={() => setSure(true)} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function Home() {
+  const ongoing = useOngoing();
   const { wide, width, height } = useLayout();
   const insets = useSafeAreaInsets();
   const boardSize = wide ? Math.min(480, width * 0.42, height * 0.72) : Math.min(width - 48, 300, height * 0.36);
@@ -41,6 +85,7 @@ export default function Home() {
 
   const actions = (
     <View style={[s.actions, wide && { maxWidth: 400 }]}>
+      {ongoing && <OngoingBanner o={ongoing} />}
       <Btn title="Jouer à deux" onPress={() => router.push('/game/local')} />
       <Btn title="Jouer contre l’ordi" variant="dark" onPress={() => router.push('/ai')} />
       <Btn title="Jouer en ligne" variant="outline" onPress={() => router.push('/lobby')} />
@@ -94,6 +139,15 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
+  ongoing: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 2, borderColor: colors.text, padding: 14, gap: 6, marginBottom: 6 },
+  ongoingHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ongoingDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary },
+  ongoingTitle: { fontFamily: fonts.heavy, fontSize: 16, color: colors.text },
+  ongoingWhat: { fontFamily: fonts.semi, fontSize: 14, color: colors.text },
+  ongoingScore: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  ongoingTxt: { fontFamily: fonts.regular, fontSize: 14, color: colors.text, flexShrink: 1 },
+  ongoingMuted: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  ongoingBtns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
   page: { flex: 1, backgroundColor: colors.bg },
   brandBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14 },
   logo: { width: 34, height: 34, borderRadius: 9 },

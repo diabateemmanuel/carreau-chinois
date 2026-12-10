@@ -3,7 +3,7 @@
 // moyen  : voit 2 coups à l'avance, se trompe de temps en temps.
 // difficile : calcule la partie jusqu'au bout (négamax + élagage alpha-bêta) : il ne perd jamais.
 import { applyMove, legalMoves, type GameState, type Move, type Player } from './game';
-import { WIN_LINES } from './board';
+import { WIN_LINES, type Point } from './board';
 
 export type Level = 'facile' | 'moyen' | 'difficile';
 
@@ -61,6 +61,36 @@ function winningMove(s: GameState): Move | null {
     const n = applyMove(s, m);
     return n.status === 'won' && n.winner === s.turn;
   }) ?? null;
+}
+
+/**
+ * Analyse pour le joueur dont c'est le tour :
+ * win   = cases qui gagnent tout de suite,
+ * block = cases à prendre pour empêcher l'adversaire de gagner au coup suivant,
+ * best  = meilleurs coups d'après le calcul complet (mènent à la victoire si elle est possible).
+ */
+export function analyzeMoves(s: GameState): { win: Point[]; block: Point[]; best: Point[]; canForceWin: boolean } {
+  if (s.status !== 'playing') return { win: [], block: [], best: [], canForceWin: false };
+  const me = s.turn;
+  const opp: Player = me === 1 ? 2 : 1;
+  const win = legalMoves(s).filter((m) => {
+    const n = applyMove(s, m);
+    return n.status === 'won' && n.winner === me;
+  }).map((m) => m.to);
+  const block = win.length ? [] : WIN_LINES.flatMap((line) => {
+    const theirs = line.filter((i) => s.board[i] === opp).length;
+    const empty = line.filter((i) => s.board[i] === null);
+    return theirs === 2 && empty.length === 1 ? empty : [];
+  }).filter((p, i, a) => a.indexOf(p) === i) as Point[];
+  // Valeur exacte de la position pour savoir si la victoire est forcée.
+  let bestVal = -Infinity;
+  let best: Point[] = [];
+  for (const m of legalMoves(s)) {
+    const v = -negamax(applyMove(s, m), 8, -Infinity, Infinity, opp);
+    if (v > bestVal) { bestVal = v; best = [m.to]; }
+    else if (v === bestVal) best.push(m.to);
+  }
+  return { win, block, best, canForceWin: bestVal > 0 };
 }
 
 /** Choisit le coup de l'ordinateur pour le joueur dont c'est le tour. */

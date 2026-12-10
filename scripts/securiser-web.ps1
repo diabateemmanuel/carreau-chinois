@@ -18,6 +18,7 @@ $desc  = "Trois X ou trois O alignés, et c'est gagné. Joue au morpion à deux 
 
 $head = @"
 <meta http-equiv="Content-Security-Policy" content="$csp" />
+<script src="$Base/anti-cadre.js"></script>
 <meta name="referrer" content="strict-origin-when-cross-origin" />
 <meta name="description" content="$desc" />
 <meta name="theme-color" content="#FFF7E8" />
