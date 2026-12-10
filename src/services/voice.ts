@@ -28,17 +28,33 @@ const G: any = globalThis as any;
 const STUN = { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] };
 let iceCache: { at: number; list: any[] } | null = null;
 
+// Adresse Open Relay (Metered) qui fournit des identifiants de relais temporaires.
+// Elle est publique par nature (le navigateur doit la lire) : elle ne donne accès qu'au relais.
+// Peut être remplacée par EXPO_PUBLIC_METERED_TURN_URL dans le fichier .env.
+const METERED_TURN_URL = '';
+
+function meteredUrl(): string {
+  const u = process.env.EXPO_PUBLIC_METERED_TURN_URL || METERED_TURN_URL;
+  return /^https:\/\/[a-z0-9-]+\.metered\.live\/api\/v1\/turn\/credentials\?apiKey=[A-Za-z0-9_-]+$/.test(u) ? u : '';
+}
+
 /** STUN public + relais TURN s'il est configuré (indispensable entre certains réseaux, ex. Wi-Fi ↔ 4G). */
 async function iceServers(): Promise<any[]> {
   if (iceCache && Date.now() - iceCache.at < 10 * 60_000) return iceCache.list;
   const list: any[] = [STUN];
   // 1. Open Relay / Metered : adresse qui renvoie des identifiants temporaires.
-  const metered = process.env.EXPO_PUBLIC_METERED_TURN_URL;
+  const metered = meteredUrl();
+  let relayOk = false;
   if (metered) {
     try {
       const r = await fetch(metered);
       const servers = await r.json();
-      if (Array.isArray(servers)) list.push(...servers);
+      // On ne garde que des entrées de serveur bien formées.
+      const valid = Array.isArray(servers)
+        ? servers.filter((s: any) => s && (typeof s.urls === 'string' || Array.isArray(s.urls)))
+        : [];
+      list.push(...valid);
+      relayOk = valid.some((s: any) => String(s.urls).includes('turn'));
     } catch {
       // relais indisponible : on tente quand même sans
     }
@@ -52,12 +68,13 @@ async function iceServers(): Promise<any[]> {
       credential: process.env.EXPO_PUBLIC_TURN_CREDENTIAL,
     });
   }
-  iceCache = { at: Date.now(), list };
+  // Un échec du relais n'est pas gardé en mémoire : on réessaiera au prochain appel.
+  if (relayOk || !metered) iceCache = { at: Date.now(), list };
   return list;
 }
 
 export function relayConfigured(): boolean {
-  return !!(process.env.EXPO_PUBLIC_METERED_TURN_URL || process.env.EXPO_PUBLIC_TURN_URL);
+  return !!(meteredUrl() || process.env.EXPO_PUBLIC_TURN_URL);
 }
 
 /** Le chat vocal marche dans le navigateur (ordinateur et téléphone). */
@@ -206,7 +223,7 @@ export class VoiceChat {
             status: 'error',
             error: relayConfigured()
               ? 'Connexion vocale impossible pour le moment. Réessaie dans un instant.'
-              : 'Vos réseaux bloquent la voix (ex. Wi-Fi ↔ 4G). Un relais est nécessaire : voir LISEZMOI.',
+              : 'Vos réseaux ne permettent pas de vous relier directement (pays ou opérateurs différents). Le relais vocal n’est pas encore activé.',
           });
         }
       };

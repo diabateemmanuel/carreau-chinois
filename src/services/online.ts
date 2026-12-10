@@ -82,39 +82,51 @@ export function watchRoom(
   },
 ): (() => void) & { send: (msg: unknown) => void } {
   // Canal PRIVÉ : Supabase vérifie que l'on est bien un des 2 joueurs de la salle (voir 003_securite.sql).
-  const ch = supabase.channel(`room:${room.id}`, {
-    config: { private: true, presence: { key: myId }, broadcast: { self: false } },
-  });
-
-  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `room_id=eq.${room.id}` },
-    (p: any) => { if (p.new && p.new.id) on.game?.(p.new as GameRow); });
-  ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` },
-    (p: any) => { if (p.new) on.room?.(p.new as RoomRow); });
-  // Chat vocal : la mise en relation passe par ce canal privé, la voix elle-même va directement
-  // d'un joueur à l'autre (pair à pair, chiffrée).
-  ch.on('broadcast', { event: 'voice' }, (m: any) => on.voice?.(m?.payload));
-  ch.on('presence', { event: 'sync' }, () => {
-    const ids = Object.keys(ch.presenceState());
-    on.presence?.(ids.some((k) => k !== myId));
-  });
-
+  // Son nom doit rester exactement "room:<id>" (c'est ce que vérifie la règle de sécurité).
+  const topic = `room:${room.id}`;
+  let ch: any = null;
   let closed = false;
-  // Le canal privé a besoin du jeton de session avant l'abonnement.
-  Promise.resolve(supabase.realtime.setAuth?.())
-    .catch(() => {})
-    .then(() => {
-      if (closed) return;
-      ch.subscribe(async (status: string) => {
-        if (status === 'SUBSCRIBED') {
-          await ch.track({ at: Date.now() });
-          on.reconnected?.(); // (re)connexion : on recharge l'état depuis le serveur
-        }
-      });
-    });
 
-  const stop = () => { closed = true; supabase.removeChannel(ch); };
-  const send = (msg: unknown) => {
+  const open = async () => {
+    // Un ancien canal du même nom (écran quitté puis rouvert, reconnexion) est d'abord fermé
+    // pour de bon : sinon Supabase renverrait l'ancien, déjà actif, et refuserait de le configurer.
+    for (const old of supabase.getChannels()) {
+      if (old.topic === `realtime:${topic}`) await supabase.removeChannel(old).catch(() => {});
+    }
+    await Promise.resolve(supabase.realtime.setAuth?.()).catch(() => {}); // jeton requis pour un canal privé
     if (closed) return;
+
+    const c = supabase.channel(topic, {
+      config: { private: true, presence: { key: myId }, broadcast: { self: false } },
+    });
+    c.on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `room_id=eq.${room.id}` },
+      (p: any) => { if (p.new && p.new.id) on.game?.(p.new as GameRow); });
+    c.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` },
+      (p: any) => { if (p.new) on.room?.(p.new as RoomRow); });
+    // Chat vocal : la mise en relation passe par ce canal privé, la voix elle-même va directement
+    // d'un joueur à l'autre (pair à pair, chiffrée).
+    c.on('broadcast', { event: 'voice' }, (m: any) => on.voice?.(m?.payload));
+    c.on('presence', { event: 'sync' }, () => {
+      const ids = Object.keys(c.presenceState());
+      on.presence?.(ids.some((k) => k !== myId));
+    });
+    ch = c;
+    c.subscribe(async (status: string) => {
+      if (status === 'SUBSCRIBED') {
+        await c.track({ at: Date.now() });
+        on.reconnected?.(); // (re)connexion : on recharge l'état depuis le serveur
+      }
+    });
+  };
+  // Une erreur de temps réel ne bloque pas la partie : la relecture régulière prend le relais.
+  open().catch(() => {});
+
+  const stop = () => {
+    closed = true;
+    if (ch) supabase.removeChannel(ch).catch(() => {});
+  };
+  const send = (msg: unknown) => {
+    if (closed || !ch) return;
     Promise.resolve(ch.send({ type: 'broadcast', event: 'voice', payload: msg })).catch(() => {});
   };
   return Object.assign(stop, { send });
@@ -157,7 +169,6 @@ export async function sendVoice(roomId: string, payload: unknown): Promise<void>
  */
 function watchInserts(table: string, roomId: string, myId: string, onRow: (row: any) => void) {
   let lastId = 0;
-  let live = false;
   let closed = false;
   const seen = new Set<number>();
 
@@ -174,23 +185,24 @@ function watchInserts(table: string, roomId: string, myId: string, onRow: (row: 
     .then(({ data }: any) => { if (data?.[0]) lastId = data[0].id; })
     .catch(() => {});
 
-  const ch = supabase.channel(`${table}:${roomId}:${myId.slice(0, 8)}`);
-  ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `room_id=eq.${roomId}` },
-    (p: any) => { ready.then(() => deliver(p.new)); });
-  ch.subscribe((status: string) => { live = status === 'SUBSCRIBED'; });
-
-  // Secours : toutes les 1,2 s si le temps réel est coupé, toutes les 3,6 s sinon.
-  let tick = 0;
+  // Le projet n'accepte que les canaux privés : on relit simplement les nouvelles lignes chaque seconde
+  // (requête légère, protégée par les règles de sécurité de la table).
+  let busy = false;
   const poll = setInterval(async () => {
-    tick++;
-    if (closed || (live && tick % 3 !== 0)) return;
-    await ready;
-    const { data } = await supabase
-      .from(table).select('*').eq('room_id', roomId).gt('id', lastId).order('id', { ascending: true }).limit(50);
-    (data ?? []).forEach(deliver);
-  }, 1200);
-
-  return () => { closed = true; clearInterval(poll); supabase.removeChannel(ch); };
+    if (closed || busy) return;
+    busy = true;
+    try {
+      await ready;
+      const { data } = await supabase
+        .from(table).select('*').eq('room_id', roomId).gt('id', lastId).order('id', { ascending: true }).limit(50);
+      (data ?? []).forEach(deliver);
+    } catch {
+      // réseau coupé : on réessaie à la seconde suivante
+    } finally {
+      busy = false;
+    }
+  }, 1000);
+  return () => { closed = true; clearInterval(poll); };
 }
 
 export function watchVoice(roomId: string, myId: string, onSignal: (payload: unknown) => void) {
