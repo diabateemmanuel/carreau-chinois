@@ -408,15 +408,11 @@ export default function Game() {
   // Mode coach (nom secret) : seulement contre l'ordi et en ligne, sur l'appareil du joueur concerné.
   const coachOn = (isAI || isOnline) && started && isCoachName(settings.myName);
   const coachTurn = coachOn && playing && humanTurn && !thinking;
-  const tips = useMemo(() => {
-    if (!coachTurn) return null;
-    const a = analyzeMoves(state);
-    const free = state.board.filter((c) => c === null).length;
-    // Si tous les coups se valent, on n'affiche pas de point « meilleur coup ».
-    const best = a.canForceWin || a.best.length < free ? a.best : [];
-    return { win: a.win, block: a.block, best, forced: a.canForceWin };
+  const tips = useMemo(
+    () => (coachTurn ? analyzeMoves(state) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coachTurn, state.board.join(','), state.turn]);
+    [coachTurn, state.board.join(','), state.turn],
+  );
 
   const celebrate = started && state.status === 'won' && (!myPlayer || state.winner === myPlayer);
   const board = (

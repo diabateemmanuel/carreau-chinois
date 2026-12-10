@@ -26,7 +26,7 @@ type Props = {
   targets: Point[];
   winLine: Point[] | null;
   hint?: Point | null;       // case conseillée (bouton indice)
-  tips?: { win: Point[]; block: Point[]; best: Point[]; forced?: boolean } | null; // conseils discrets (mode coach)
+  tips?: { win: Point[]; block: Point[]; best: Point[]; kind: 'forced' | 'trap' | 'safe' | null } | null; // conseils discrets (mode coach)
   turn?: Player;             // joueur dont c'est le tour (pour l'aperçu de l'indice)
   last?: { from: Point | null; to: Point } | null; // dernier coup joué
   disabled?: boolean;
@@ -98,13 +98,13 @@ export function Board({ board, ids, winLine, hint = null, tips = null, last = nu
                 ) : hint === p ? (
                   <View style={{ opacity: 0.35 }}><Mark player={turn} size={cell * 0.6} color="#B8860B" /></View>
                 ) : tips && (tips.win.includes(p) || tips.block.includes(p) || tips.best.includes(p)) ? (
-                  // Petit point discret : vert = gagne tout de suite, rouge = à bloquer,
-                  // or = mène à une victoire forcée, gris = meilleur coup (vers le nul).
+                  // Point discret : vert = gagne tout de suite, rouge = à bloquer, or = victoire assurée,
+                  // bleu = tend le plus de pièges à l'adversaire, gris = évite de perdre.
                   <View
                     style={[
                       s.tip,
-                      { width: cell * 0.12, height: cell * 0.12, borderRadius: cell * 0.06 },
-                      tips.win.includes(p) ? s.tipWin : tips.block.includes(p) ? s.tipBlock : tips.forced ? s.tipForced : s.tipBest,
+                      { width: cell * 0.17, height: cell * 0.17, borderRadius: cell * 0.085, borderWidth: Math.max(2, cell * 0.025) },
+                      tips.win.includes(p) ? s.tipWin : tips.block.includes(p) ? s.tipBlock : tips.kind === 'forced' ? s.tipForced : tips.kind === 'trap' ? s.tipTrap : s.tipBest,
                     ]}
                   />
                 ) : null}
@@ -186,9 +186,10 @@ const useS = makeStyles((colors) => ({
   hover: { backgroundColor: colors.hover },
   last: { backgroundColor: colors.lastMove },
   hint: { backgroundColor: colors.hint },
-  tip: { position: 'absolute', right: '12%', bottom: '12%' },
+  tip: { position: 'absolute', right: '10%', bottom: '10%', borderColor: colors.boardInner },
   tipWin: { backgroundColor: colors.success },
   tipBlock: { backgroundColor: colors.danger },
   tipBest: { backgroundColor: colors.muted },
   tipForced: { backgroundColor: '#D4A017' },
+  tipTrap: { backgroundColor: colors.secondary },
 }));

@@ -63,34 +63,73 @@ function winningMove(s: GameState): Move | null {
   }) ?? null;
 }
 
-/**
- * Analyse pour le joueur dont c'est le tour :
- * win   = cases qui gagnent tout de suite,
- * block = cases à prendre pour empêcher l'adversaire de gagner au coup suivant,
- * best  = meilleurs coups d'après le calcul complet (mènent à la victoire si elle est possible).
- */
-export function analyzeMoves(s: GameState): { win: Point[]; block: Point[]; best: Point[]; canForceWin: boolean } {
-  if (s.status !== 'playing') return { win: [], block: [], best: [], canForceWin: false };
+// Valeur exacte d'une position pour le joueur qui doit jouer : 1 gagne, 0 nul, -1 perd.
+// Le morpion n'a que quelques milliers de positions : on les mémorise, c'est instantané.
+const solved = new Map<string, number>();
+function solve(s: GameState): number {
+  if (s.status === 'won') return s.winner === s.turn ? 1 : -1;
+  if (s.status === 'draw') return 0;
+  const key = s.board.map((c) => c ?? 0).join('') + s.turn;
+  const known = solved.get(key);
+  if (known !== undefined) return known;
+  let best = -1;
+  for (const m of legalMoves(s)) {
+    const v = -solve(applyMove(s, m));
+    if (v > best) best = v;
+    if (best === 1) break;
+  }
+  solved.set(key, best);
+  return best;
+}
+
+export type MoveAdvice = {
+  win: Point[];     // gagne tout de suite
+  block: Point[];   // à prendre pour ne pas perdre au coup suivant
+  best: Point[];    // coups conseillés
+  kind: 'forced' | 'trap' | 'safe' | null; // forced : victoire assurée ; trap : pièges ; safe : évite de perdre
+};
+
+/** Conseils pour le joueur dont c'est le tour (mode coach). */
+export function analyzeMoves(s: GameState): MoveAdvice {
+  const none: MoveAdvice = { win: [], block: [], best: [], kind: null };
+  if (s.status !== 'playing') return none;
   const me = s.turn;
   const opp: Player = me === 1 ? 2 : 1;
-  const win = legalMoves(s).filter((m) => {
+  const moves = legalMoves(s);
+  const win = moves.filter((m) => {
     const n = applyMove(s, m);
     return n.status === 'won' && n.winner === me;
   }).map((m) => m.to);
-  const block = win.length ? [] : WIN_LINES.flatMap((line) => {
+  if (win.length) return { ...none, win };
+
+  const block = WIN_LINES.flatMap((line) => {
     const theirs = line.filter((i) => s.board[i] === opp).length;
     const empty = line.filter((i) => s.board[i] === null);
     return theirs === 2 && empty.length === 1 ? empty : [];
   }).filter((p, i, a) => a.indexOf(p) === i) as Point[];
-  // Valeur exacte de la position pour savoir si la victoire est forcée.
-  let bestVal = -Infinity;
-  let best: Point[] = [];
-  for (const m of legalMoves(s)) {
-    const v = -negamax(applyMove(s, m), 8, -Infinity, Infinity, opp);
-    if (v > bestVal) { bestVal = v; best = [m.to]; }
-    else if (v === bestVal) best.push(m.to);
+
+  const scored = moves.map((m) => {
+    const after = applyMove(s, m);
+    const value = -solve(after);
+    // Pièges : nombre de réponses de l'adversaire qui le font perdre à coup sûr.
+    let traps = 0;
+    if (value === 0 && after.status === 'playing') {
+      for (const r of legalMoves(after)) if (solve(applyMove(after, r)) === 1) traps++;
+    }
+    return { to: m.to, value, traps };
+  });
+
+  const forced = scored.filter((x) => x.value === 1).map((x) => x.to);
+  if (forced.length) return { ...none, block, best: forced, kind: 'forced' };
+
+  const safe = scored.filter((x) => x.value === 0);
+  const maxTraps = Math.max(0, ...safe.map((x) => x.traps));
+  if (maxTraps > 0) {
+    return { ...none, block, best: safe.filter((x) => x.traps === maxTraps).map((x) => x.to), kind: 'trap' };
   }
-  return { win, block, best, canForceWin: bestVal > 0 };
+  // Pas de piège possible : on montre les coups qui évitent de perdre, s'il y en a de mauvais.
+  if (safe.length && safe.length < scored.length) return { ...none, block, best: safe.map((x) => x.to), kind: 'safe' };
+  return { ...none, block };
 }
 
 /** Choisit le coup de l'ordinateur pour le joueur dont c'est le tour. */
