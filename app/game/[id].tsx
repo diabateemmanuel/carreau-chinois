@@ -15,7 +15,7 @@ import { Board, playerColor } from '../../src/components/Board';
 import { Mark, MARK_LABEL } from '../../src/components/Mark';
 import { MusicControls } from '../../src/components/MusicControls';
 import { VoiceBar } from '../../src/components/VoiceBar';
-import { ReactionBar, Bubble } from '../../src/components/Reactions';
+import { ReactionBar, ReactionToast } from '../../src/components/Reactions';
 import { Btn } from '../../src/components/Btn';
 import { useLocalGame } from '../../src/hooks/useLocalGame';
 import { useOnlineGame } from '../../src/hooks/useOnlineGame';
@@ -329,9 +329,6 @@ export default function Game() {
       <Pulse key={p} on={active} amount={0.02} style={[s.side, p === 2 && s.sideRight, active && s.sideActive]}>
         <Mark player={p} size={small ? 20 : 24} />
         <Text style={[s.pname, { fontSize: 15 * k }, p === 2 && { textAlign: 'right' }]} numberOfLines={1}>{names[p]}</Text>
-        {isOnline && (
-          <Bubble reaction={p === online.me ? online.reactions.mine : online.reactions.theirs} align={p === 1 ? 'left' : 'right'} />
-        )}
       </Pulse>
     );
   };
@@ -385,6 +382,16 @@ export default function Game() {
         )}
       </Pressable>
     </FadeIn>
+  );
+
+  // Ligne d'état + message de réaction par-dessus (en ligne).
+  const statusArea = (
+    <View style={{ position: 'relative' }}>
+      {status}
+      {isOnline && started && (
+        <ReactionToast mine={online.reactions.mine} theirs={online.reactions.theirs} me={online.me} names={names} />
+      )}
+    </View>
   );
 
   const tools = !isOnline && started && playing ? (
@@ -472,7 +479,7 @@ export default function Game() {
               <View style={{ width: boardSize, height: boardSize }}>{board}</View>
               <ScrollView style={{ width: PANEL, height: boardSize, flexGrow: 0 }} contentContainerStyle={s.panel} showsVerticalScrollIndicator={false}>
                 {scoreboard}
-                {status}
+                {statusArea}
                 {tools}
                 {onlineBox}
                 <View style={{ flex: 1, minHeight: 12 }} />
@@ -485,7 +492,7 @@ export default function Game() {
         // Téléphone : scores, état, grille au centre, actions et musique en bas.
         <View style={[s.col, { maxWidth: 520 }]}>
           {scoreboard}
-          {status}
+          {statusArea}
           <View style={s.boardArea}>{board}</View>
           {tools}
           {onlineBox}

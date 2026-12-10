@@ -1,7 +1,9 @@
-// Réactions rapides (parties en ligne) : barre de choix + bulle qui s'affiche sur la carte du joueur.
+// Réactions rapides (parties en ligne) : barre de choix + message qui s'affiche au-dessus de la grille.
 import { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, StyleSheet, Platform, View } from 'react-native';
 import { FadeIn } from './FadeIn';
+import { Mark } from './Mark';
+import type { Player } from '../engine/game';
 import { REACTIONS, reactionText, type ReactionCode } from '../services/online';
 import { fonts, makeStyles } from '../constants/theme';
 
@@ -26,24 +28,35 @@ export function ReactionBar({ onSend }: { onSend: (c: ReactionCode) => void }) {
   );
 }
 
-/** Bulle visible 2,6 s. `at` change à chaque nouvelle réaction. */
-export function Bubble({ reaction, align = 'right' }: { reaction: { code: string; at: number } | null; align?: 'left' | 'right' }) {
+type Sent = { code: string; at: number } | null;
+
+/**
+ * Message de réaction, affiché 3,5 s par-dessus la ligne « À toi de jouer » :
+ * toujours dans la zone visible (une bulle au-dessus des cartes était coupée par le bord).
+ * On montre la plus récente des deux (la mienne ou celle de l'adversaire).
+ */
+export function ReactionToast({ mine, theirs, me, names }: {
+  mine: Sent; theirs: Sent; me: Player; names: Record<Player, string>;
+}) {
   const s = useS();
+  const latest = !mine ? theirs : !theirs ? mine : mine.at > theirs.at ? mine : theirs;
+  const fromMe = !!latest && latest === mine;
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    if (!reaction) return;
+    if (!latest) return;
     setVisible(true);
-    const t = setTimeout(() => setVisible(false), 2600);
+    const t = setTimeout(() => setVisible(false), 3500);
     return () => clearTimeout(t);
-  }, [reaction?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = reaction ? reactionText(reaction.code) : null;
-  if (!visible || !text) return null;
+  }, [latest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const text = latest ? reactionText(latest.code) : null;
+  if (!visible || !text || !latest) return null;
+  const who: Player = fromMe ? me : me === 1 ? 2 : 1;
   return (
-    <View pointerEvents="none" style={[s.bubbleWrap, align === 'right' ? { right: 8 } : { left: 8 }]}>
-      <FadeIn key={reaction!.at} from={8} scale={0.8} duration={180}>
-        <View style={s.bubble} accessibilityLiveRegion="polite">
-          <Text style={s.bubbleTxt}>{text}</Text>
-        </View>
+    <View pointerEvents="none" style={s.toastWrap}>
+      <FadeIn key={latest.at} from={6} scale={0.96} duration={180} style={[s.toast, fromMe && s.toastMine]}>
+        <Mark player={who} size={18} />
+        <Text style={s.toastName} numberOfLines={1}>{fromMe ? 'Toi' : names[who]}</Text>
+        <Text style={s.toastTxt} numberOfLines={1} accessibilityLiveRegion="polite">{text}</Text>
       </FadeIn>
     </View>
   );
@@ -58,10 +71,14 @@ const useS = makeStyles((colors) => ({
   chipHover: { borderColor: colors.primary },
   pressed: { transform: [{ scale: 0.95 }], opacity: 0.85 },
   chipTxt: { fontFamily: fonts.semi, fontSize: 14, color: colors.text },
-  bubbleWrap: { position: 'absolute', top: -30, zIndex: 10 },
-  bubble: {
-    backgroundColor: colors.inverse, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14,
-    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4,
+  toastWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', zIndex: 10 },
+  toast: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch',
+    backgroundColor: colors.card, borderRadius: 14, borderWidth: 2, borderColor: colors.secondary,
+    paddingVertical: 9, paddingHorizontal: 14,
+    shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
-  bubbleTxt: { fontFamily: fonts.bold, fontSize: 14, color: colors.onInverse },
+  toastMine: { borderColor: colors.border },
+  toastName: { fontFamily: fonts.bold, fontSize: 15, color: colors.muted, flexShrink: 1, maxWidth: '40%' },
+  toastTxt: { fontFamily: fonts.heavy, fontSize: 17, color: colors.text, flexShrink: 1 },
 }));
