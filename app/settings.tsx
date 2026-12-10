@@ -12,8 +12,8 @@ export default function Settings() {
     <Screen center={false} maxWidth={560}>
       <Text style={s.section}>Joueurs</Text>
       <View style={s.list}>
-        <NameRow label="Pions noirs" value={st.name1} onChange={(v) => updateSettings({ name1: v })} />
-        <NameRow label="Pions bois" value={st.name2} onChange={(v) => updateSettings({ name2: v })} />
+        <NameRow label="Joueur X" value={st.name1} onChange={(v) => updateSettings({ name1: v })} />
+        <NameRow label="Joueur O" value={st.name2} onChange={(v) => updateSettings({ name2: v })} />
       </View>
 
       <Text style={s.section}>Son</Text>

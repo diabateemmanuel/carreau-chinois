@@ -13,7 +13,7 @@ const LEVELS = [
 export default function ChooseLevel() {
   return (
     <Screen>
-      <Text style={s.h}>Tu joues les pions noirs.</Text>
+      <Text style={s.h}>Tu joues les X. Le premier à jouer change à chaque partie.</Text>
       <View style={s.list}>
         {LEVELS.map((l) => (
           <Pressable

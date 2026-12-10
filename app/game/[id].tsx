@@ -10,6 +10,7 @@ import { Icon } from '../../src/components/Icon';
 import { goHome } from '../../src/utils/nav';
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Board, PLAYER_COLORS } from '../../src/components/Board';
+import { Mark, MARK_LABEL } from '../../src/components/Mark';
 import { MusicControls } from '../../src/components/MusicControls';
 import { VoiceBar } from '../../src/components/VoiceBar';
 import { Btn } from '../../src/components/Btn';
@@ -45,7 +46,7 @@ export default function Game() {
     ? { 1: 'Toi', 2: `Ordi (${level})` }
     : isOnline
       ? (online.me === 1 ? { 1: 'Toi', 2: 'Adversaire' } : { 1: 'Adversaire', 2: 'Toi' })
-      : { 1: settings.name1.trim() || 'Noir', 2: settings.name2.trim() || 'Bois' };
+      : { 1: settings.name1.trim() || 'Joueur X', 2: settings.name2.trim() || 'Joueur O' };
   const { wide, small, k, width } = useLayout();
   const insets = useSafeAreaInsets();
   const [round, setRound] = useState(1);
@@ -178,7 +179,7 @@ export default function Game() {
   const left = (p: Player) => RULES.piecesPerPlayer - state.placed[p];
   const phaseTxt =
     state.phase === 'placement'
-      ? 'pose un pion'
+      ? `place ton ${MARK_LABEL[state.turn]}`
       : selected !== null
         ? 'où tu vas ?'
         : 'déplace un pion';
@@ -198,8 +199,8 @@ export default function Game() {
     : state.winner && myPlayer ? (state.winner === myPlayer ? 'Tu gagnes' : `${otherLabel} gagne`)
     : state.winner ? `${names[state.winner]} gagne` : '';
   const resultWhy =
-    state.reason === 'alignment' ? 'Trois pions alignés.'
-    : state.reason === 'full' ? 'Les 6 pions sont posés, personne n’a aligné.'
+    state.reason === 'alignment' ? `Trois ${state.winner ? MARK_LABEL[state.winner] : ''} alignés.`
+    : state.reason === 'full' ? 'La grille est pleine, personne n’a aligné.'
     : state.reason === 'blocked' ? (state.status === 'draw' ? `${names[state.turn]} ne peut plus bouger.` : 'L’adversaire est bloqué.')
     : state.reason === 'repetition' ? 'Ça tourne en rond, personne ne peut gagner.'
     : state.reason === 'agreed' ? 'Nul accepté.'
@@ -227,25 +228,9 @@ export default function Game() {
             amount={0.025}
             style={[s.player, small && { padding: 7 }, state.turn === p && state.status === 'playing' && s.active]}
           >
-            <View style={[s.chip, { backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }]} />
+            <View style={s.chip}><Mark player={p} size={26} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={s.nameRow}>
-                <Text style={[s.pname, { fontSize: 15 * k, flex: 1 }]} numberOfLines={1}>{names[p]}</Text>
-                {/* Pions qui restent à poser */}
-                <View style={s.stock} accessibilityLabel={`${left(p)} pions à poser`}>
-              {[0, 1, 2].map((i) => (
-                <View
-                  key={i}
-                  style={[
-                    s.stockDot,
-                    i < left(p)
-                      ? { backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }
-                      : { backgroundColor: 'transparent', borderColor: colors.border },
-                  ]}
-                />
-              ))}
-                </View>
-              </View>
+              <Text style={[s.pname, { fontSize: 15 * k }]} numberOfLines={1}>{names[p]}</Text>
               <Text style={s.pinfo} numberOfLines={1}>{wins(p)} V   {draws} N   {losses(p)} D</Text>
             </View>
           </Pulse>
@@ -299,6 +284,7 @@ export default function Game() {
       ids={ids}
       last={last}
       hint={hint}
+      turn={state.turn}
       board={state.board}
       selected={selected}
       targets={targets}
@@ -360,8 +346,8 @@ export default function Game() {
                   {isOnline && !online.ready
                     ? online.loading ? 'Connexion…' : 'En attente de ton adversaire…'
                     : isOnline
-                      ? `Ton adversaire est là. Tu joues les pions ${online.me === 1 ? 'noirs' : 'bois'}.`
-                      : 'Chacun pose ses 3 pions à son tour. Trois pions alignés, c’est gagné. Sinon, match nul.'}
+                      ? `Ton adversaire est là. Tu joues les ${MARK_LABEL[online.me]}.`
+                      : 'Chacun place son symbole à son tour. Trois X ou trois O alignés, c’est gagné. Grille pleine sans ligne : match nul.'}
                 </Text>
                 <Btn title="Commencer" disabled={isOnline && !online.ready} onPress={start} />
                 <Btn
@@ -423,7 +409,7 @@ export default function Game() {
               {([1, 2] as Player[]).map((p) => (
                 <View key={p} style={[s.tr, matchWinner === p && { backgroundColor: '#FFE9DF' }]}>
                   <View style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[s.chip, { width: 18, height: 18, backgroundColor: PLAYER_COLORS[p].fill, borderColor: PLAYER_COLORS[p].border }]} />
+                    <Mark player={p} size={20} />
                     <Text style={[s.td, { textAlign: 'left', fontFamily: fonts.heavy }]}>{names[p]}</Text>
                   </View>
                   <Text style={s.td}>{wins(p)}</Text>
@@ -458,7 +444,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.card, borderRadius: radius, borderWidth: 2, borderColor: colors.border,
   },
   active: { borderColor: colors.primary, backgroundColor: '#FFE9DF' },
-  chip: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
+  chip: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#FFF7E8', alignItems: 'center', justifyContent: 'center' },
   pname: { fontFamily: fonts.heavy, color: colors.text },
   pinfo: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
   hint: { textAlign: 'center', fontSize: 16, fontFamily: fonts.bold, color: colors.text },

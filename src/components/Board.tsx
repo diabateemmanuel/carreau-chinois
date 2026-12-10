@@ -1,233 +1,170 @@
-// Plateau interactif : lignes en SVG, pions animés (ils glissent d'un point à l'autre),
-// et une couche de zones tactiles par-dessus.
+// Grille du morpion : 9 cases, X et O qui apparaissent avec un petit rebond,
+// ligne gagnante tracée par-dessus. Interface identique à l'ancien plateau.
 import { useEffect, useRef, useState } from 'react';
-import { View, Pressable, Animated, StyleSheet, Platform, type LayoutChangeEvent } from 'react-native';
-
-// Animations natives sur téléphone, en JavaScript sur le Web (plus fiable).
-const NATIVE = Platform.OS !== 'web';
-import Svg, { Circle, Line, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
-import { COORDS, EDGES, POINTS, type Point } from '../engine/board';
+import { View, Pressable, Animated, StyleSheet, Platform, Easing, type LayoutChangeEvent } from 'react-native';
+import Svg, { Line, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { COORDS, POINTS, type Point } from '../engine/board';
 import type { Cell, Player } from '../engine/game';
-import { colors } from '../constants/theme';
+import { Mark, MARK_COLORS, MARK_LABEL } from './Mark';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
+const NATIVE = Platform.OS !== 'web';
+
+/** Couleurs des joueurs (utilisées aussi par les cartes et les confettis). */
 export const PLAYER_COLORS: Record<Player, { fill: string; border: string }> = {
-  1: { fill: '#1D1D1F', border: '#000000' },   // noir
-  2: { fill: '#F3E2BF', border: '#B08A4E' },   // bois clair
+  1: { fill: MARK_COLORS[1], border: MARK_COLORS[1] },
+  2: { fill: MARK_COLORS[2], border: MARK_COLORS[2] },
 };
 
 type Props = {
   board: Cell[];
-  ids: (number | null)[];   // identité de chaque pion, pour l'animation de glissement
+  ids: (number | null)[];   // identité de chaque symbole (pour l'animation d'apparition)
   selected: Point | null;
   targets: Point[];
   winLine: Point[] | null;
-  hint?: Point | null;                          // point conseillé (bouton indice)
+  hint?: Point | null;       // case conseillée (bouton indice)
+  turn?: Player;             // joueur dont c'est le tour (pour l'aperçu de l'indice)
   last?: { from: Point | null; to: Point } | null; // dernier coup joué
   disabled?: boolean;
   onPressPoint: (p: Point) => void;
 };
 
-export function Board({ board, ids, selected, targets, winLine, hint = null, last = null, disabled, onPressPoint }: Props) {
+export function Board({ board, ids, winLine, hint = null, last = null, turn = 1, disabled, onPressPoint }: Props) {
   const [size, setSize] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    setSize(Math.floor(Math.min(width, height, 680)));
+    setSize(Math.floor(Math.min(width, height, 640)));
   };
 
-  const pad = size * 0.13;
-  const step = (size - 2 * pad) / 2;
-  const pos = (p: Point) => ({ x: pad + COORDS[p].x * step, y: pad + COORDS[p].y * step });
-  const piece = size * 0.15;
-  const dot = size * 0.055;
-  const onWin = (p: Point) => !!winLine?.includes(p);
-
-  // Liste des pions présents : id -> point
-  const pieces = POINTS.filter((p) => board[p] !== null && ids[p] !== null).map((p) => ({
-    id: ids[p] as number,
-    point: p,
-    player: board[p] as Player,
-  }));
+  const pad = size * 0.06;            // cadre
+  const cell = (size - pad * 2) / 3;  // taille d'une case
+  const line = Math.max(4, size * 0.022);
+  const origin = (p: Point) => ({ x: pad + COORDS[p].x * cell, y: pad + COORDS[p].y * cell });
+  const center = (p: Point) => ({ x: pad + (COORDS[p].x + 0.5) * cell, y: pad + (COORDS[p].y + 0.5) * cell });
 
   return (
     <View style={s.outer} onLayout={onLayout}>
       {size > 0 && (
         <View style={{ width: size, height: size }}>
-          <Svg width={size} height={size}>
-            {/* Cadre ambre et plateau en bois, avec un léger relief */}
+          {/* Cadre ambre et grille en bois */}
+          <Svg width={size} height={size} style={StyleSheet.absoluteFill as any}>
             <Defs>
               <LinearGradient id="cadre" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor="#F6B85A" />
                 <Stop offset="1" stopColor="#E9962F" />
               </LinearGradient>
-              <LinearGradient id="bois" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor="#A9653A" />
-                <Stop offset="1" stopColor="#8A4F26" />
-              </LinearGradient>
             </Defs>
-            <Rect x={0} y={0} width={size} height={size} rx={size * 0.05} fill="url(#cadre)" />
-            <Rect x={size * 0.012} y={size * 0.012} width={size * 0.976} height={size * 0.976} rx={size * 0.045}
-              fill="none" stroke="#FFFFFF" strokeOpacity={0.25} strokeWidth={size * 0.006} />
-            <Rect x={pad} y={pad} width={step * 2} height={step * 2} fill="url(#bois)" stroke="#5A3218" strokeWidth={size * 0.012} />
-            {EDGES.map(([a, b]) => {
-              const A = pos(a), B = pos(b);
-              const win = onWin(a) && onWin(b);
-              return (
-                <Line
-                  key={`${a}-${b}`}
-                  x1={A.x} y1={A.y} x2={B.x} y2={B.y}
-                  stroke={win ? '#FFE066' : '#3B1F0D'}
-                  strokeWidth={win ? size * 0.022 : size * 0.01}
-                  strokeLinecap="round"
-                />
-              );
-            })}
-            {/* Dernier coup : cercle discret au départ et sous le pion arrivé */}
-            {last?.from != null && (
-              <Circle cx={pos(last.from).x} cy={pos(last.from).y} r={piece * 0.42}
-                fill="none" stroke="#F3D9A4" strokeOpacity={0.7} strokeWidth={size * 0.006} strokeDasharray={`${size * 0.012},${size * 0.012}`} />
-            )}
-            {last && (
-              <Circle cx={pos(last.to).x} cy={pos(last.to).y} r={piece * 0.66}
-                fill="#FFE9B0" fillOpacity={0.28} />
-            )}
+            <Rect x={0} y={0} width={size} height={size} rx={size * 0.06} fill="url(#cadre)" />
+            <Rect x={pad * 0.45} y={pad * 0.45} width={size - pad * 0.9} height={size - pad * 0.9} rx={size * 0.045} fill="#FFF7E8" />
+            {[1, 2].map((i) => (
+              <Line key={`v${i}`} x1={pad + cell * i} y1={pad + cell * 0.12} x2={pad + cell * i} y2={size - pad - cell * 0.12}
+                stroke="#9A5B2E" strokeWidth={line} strokeLinecap="round" />
+            ))}
+            {[1, 2].map((i) => (
+              <Line key={`h${i}`} x1={pad + cell * 0.12} y1={pad + cell * i} x2={size - pad - cell * 0.12} y2={pad + cell * i}
+                stroke="#9A5B2E" strokeWidth={line} strokeLinecap="round" />
+            ))}
           </Svg>
 
-          {/* Points vides et destinations possibles */}
+          {/* Cases */}
           {POINTS.map((p) => {
-            if (board[p] !== null) return null;
-            const { x, y } = pos(p);
-            const t = targets.includes(p) || hint === p;
-            const d = t ? dot * 1.9 : dot;
-            return (
-              <View
-                key={`dot-${p}`}
-                pointerEvents="none"
-                style={{
-                  position: 'absolute', left: x - d / 2, top: y - d / 2, width: d, height: d, borderRadius: d / 2,
-                  backgroundColor: hint === p ? '#FFE066' : t ? '#7BE07B' : '#2A1608',
-                  borderWidth: t ? 3 : 0, borderColor: hint === p ? '#B8860B' : '#2E7D32',
-                }}
-              />
-            );
-          })}
-
-          {/* Pions */}
-          {pieces.map((pc) => (
-            <PieceView
-              key={pc.id}
-              player={pc.player}
-              size={piece}
-              at={pos(pc.point)}
-              selected={selected === pc.point}
-              win={onWin(pc.point)}
-              boardSize={size}
-            />
-          ))}
-
-          {/* Zones tactiles */}
-          {POINTS.map((p) => {
-            const { x, y } = pos(p);
-            const hit = piece * 1.25;
+            const o = origin(p);
             const owner = board[p];
+            const isLast = last?.to === p;
             return (
               <Pressable
-                key={`hit-${p}`}
-                disabled={disabled}
+                key={p}
+                disabled={disabled || owner !== null}
                 onPress={() => onPressPoint(p)}
                 accessibilityRole="button"
-                accessibilityLabel={`Point ${p + 1}${owner ? `, pion ${owner === 1 ? 'noir' : 'bois'}` : ', libre'}`}
+                accessibilityLabel={`Case ${p + 1}${owner ? `, ${MARK_LABEL[owner]}` : ', libre'}`}
                 style={(st: any) => [
-                  s.hit,
-                  { left: x - hit / 2, top: y - hit / 2, width: hit, height: hit, borderRadius: hit / 2 },
-                  Platform.OS === 'web' && ({ cursor: disabled ? 'default' : 'pointer' } as any),
+                  s.cell,
+                  { left: o.x + line, top: o.y + line, width: cell - line * 2, height: cell - line * 2, borderRadius: cell * 0.14 },
+                  Platform.OS === 'web' && ({ cursor: disabled || owner ? 'default' : 'pointer' } as any),
                   st.hovered && !disabled && !owner && s.hover,
+                  isLast && s.last,
+                  hint === p && s.hint,
                 ]}
-              />
+              >
+                {owner ? (
+                  <MarkView key={ids[p] ?? p} player={owner} size={cell * 0.78} win={!!winLine?.includes(p)} />
+                ) : hint === p ? (
+                  <View style={{ opacity: 0.35 }}><Mark player={turn} size={cell * 0.6} color="#B8860B" /></View>
+                ) : null}
+              </Pressable>
             );
           })}
+
+          {/* Ligne gagnante */}
+          {winLine && winLine.length === 3 && <WinStroke from={center(winLine[0])} to={center(winLine[2])} size={size} width={line * 2.2} />}
         </View>
       )}
     </View>
   );
 }
 
-type PieceProps = {
-  player: Player;
-  size: number;
-  at: { x: number; y: number };
-  selected: boolean;
-  win: boolean;
-  boardSize: number;
-};
-
-function PieceView({ player, size, at, selected, win, boardSize }: PieceProps) {
-  const xy = useRef(new Animated.ValueXY({ x: at.x - size / 2, y: at.y - size / 2 })).current;
-  // Chute : le pion arrive d'au-dessus et rebondit en se posant.
-  const drop = useRef(new Animated.Value(1)).current;
+/** Symbole qui apparaît avec un rebond, puis pulse s'il fait partie de la ligne gagnante. */
+function MarkView({ player, size, win }: { player: Player; size: number; win: boolean }) {
+  const reduced = useReducedMotion();
+  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    Animated.spring(drop, { toValue: 0, friction: 5, tension: 90, useNativeDriver: NATIVE }).start();
-  }, [drop]);
-  const scale = useRef(new Animated.Value(0.7)).current;
-  const lastBoard = useRef(boardSize);
-
-
-  // Glissement vers le nouveau point (saut direct si le plateau a changé de taille)
-  useEffect(() => {
-    const to = { x: at.x - size / 2, y: at.y - size / 2 };
-    if (lastBoard.current !== boardSize) {
-      lastBoard.current = boardSize;
-      xy.setValue(to);
-      return;
-    }
-    Animated.spring(xy, { toValue: to, friction: 7, tension: 70, useNativeDriver: NATIVE }).start();
-  }, [at.x, at.y, size, boardSize, xy]);
-
-  // Apparition, sélection et pulsation de la ligne gagnante : une seule animation à la fois.
-  useEffect(() => {
-    const settle = Animated.spring(scale, { toValue: selected ? 1.15 : 1, friction: 5, useNativeDriver: NATIVE });
-    if (!win) {
-      settle.start();
-      return () => settle.stop();
-    }
+    if (reduced) return;
+    const intro = Animated.spring(v, { toValue: 1, friction: 5, tension: 120, useNativeDriver: NATIVE });
+    if (!win) { intro.start(); return () => intro.stop(); }
     const pulse = Animated.sequence([
-      settle,
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(scale, { toValue: 1.12, duration: 420, useNativeDriver: NATIVE }),
-          Animated.timing(scale, { toValue: 1, duration: 420, useNativeDriver: NATIVE }),
-        ]),
-      ),
+      intro,
+      Animated.loop(Animated.sequence([
+        Animated.timing(v, { toValue: 1.1, duration: 380, useNativeDriver: NATIVE }),
+        Animated.timing(v, { toValue: 1, duration: 380, useNativeDriver: NATIVE }),
+      ])),
     ]);
     pulse.start();
     return () => pulse.stop();
-  }, [selected, win, scale]);
-
-  const c = PLAYER_COLORS[player];
+  }, [v, win, reduced]);
   return (
     <Animated.View
-      pointerEvents="none"
       style={{
-        position: 'absolute', left: 0, top: 0,
-        width: size, height: size, borderRadius: size / 2,
-        backgroundColor: c.fill,
-        borderWidth: win || selected ? 4 : 2,
-        borderColor: win ? '#FFE066' : selected ? colors.secondary : c.border,
         transform: [
-          { translateX: xy.x },
-          { translateY: xy.y },
-          { translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.3] }) },
-          { scale },
+          { scale: v },
+          { rotate: v.interpolate({ inputRange: [0, 1, 1.1], outputRange: [player === 1 ? '-45deg' : '0deg', '0deg', '0deg'] }) },
         ],
-        opacity: drop.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }),
-        shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 3 },
-        elevation: 5,
+        opacity: v.interpolate({ inputRange: [0, 0.3, 1.1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
       }}
-    />
+    >
+      <Mark player={player} size={size} />
+    </Animated.View>
+  );
+}
+
+/** Trait qui barre les 3 symboles alignés, tracé de gauche à droite. */
+function WinStroke({ from, to, size, width }: { from: { x: number; y: number }; to: { x: number; y: number }; size: number; width: number }) {
+  const reduced = useReducedMotion();
+  const p = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const [k, setK] = useState(reduced ? 1 : 0);
+  useEffect(() => {
+    if (reduced) return;
+    const id = p.addListener(({ value }) => setK(value));
+    Animated.timing(p, { toValue: 1, duration: 420, delay: 180, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    return () => p.removeListener(id);
+  }, [p, reduced]);
+  // On prolonge un peu le trait au-delà des centres.
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const ext = 0.18;
+  const a = { x: from.x - dx * ext, y: from.y - dy * ext };
+  const b = { x: to.x + dx * ext, y: to.y + dy * ext };
+  const end = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill as any} pointerEvents="none">
+      <Line x1={a.x} y1={a.y} x2={end.x} y2={end.y} stroke="#F3A712" strokeOpacity={0.75} strokeWidth={width} strokeLinecap="round" />
+    </Svg>
   );
 }
 
 const s = StyleSheet.create({
   outer: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%' },
-  hit: { position: 'absolute' },
-  hover: { backgroundColor: 'rgba(255,233,176,0.28)', borderWidth: 3, borderColor: 'rgba(255,233,176,0.85)' },
+  cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  hover: { backgroundColor: 'rgba(242,165,65,0.16)' },
+  last: { backgroundColor: 'rgba(242,165,65,0.12)' },
+  hint: { backgroundColor: 'rgba(255,224,102,0.35)' },
 });

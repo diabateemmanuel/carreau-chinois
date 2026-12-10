@@ -2,7 +2,7 @@
   "name": "Carreau Chinois",
   "short_name": "Carreau",
   "lang": "fr",
-  "description": "Jeu de stratégie à trois pions : à deux, contre l’ordi ou en ligne.",
+  "description": "Le morpion : à deux, contre l’ordi ou en ligne avec un ami.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

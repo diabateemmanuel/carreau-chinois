@@ -56,13 +56,12 @@ Noms des joueurs, réglages du son, vibrations, historique des 100 derniers matc
 
 Musique Himra : usage test uniquement tant que l'autorisation du label n'est pas obtenue.
 
-## Règles appliquées
-1. Chaque joueur possède 3 pions.
-2. Les joueurs placent leurs pions alternativement sur le plateau.
-3. Le premier joueur qui aligne ses 3 pions gagne immédiatement.
-4. Si les 6 pions sont posés sans alignement : match nul.
-5. Aucune phase de déplacement.
-Réglages dans `src/engine/game.ts` (RULES) et côté serveur dans `supabase/004_regles.sql`.
+## Règles appliquées (morpion)
+1. Grille de 9 cases. Le joueur 1 joue les X, le joueur 2 les O.
+2. Chacun place son symbole à son tour dans une case libre (le premier à jouer change à chaque partie).
+3. Le premier qui aligne 3 symboles (ligne, colonne ou diagonale) gagne.
+4. Les 9 cases remplies sans alignement : match nul.
+Réglages dans `src/engine/game.ts` (RULES) et côté serveur dans `supabase/006_morpion.sql`.
 
 ## Publier la version Web sur GitHub Pages
 1. Double-cliquer sur **PUBLIER_WEB.bat** et taper le nom du dépôt GitHub (ex. `carreau-chinois`).
@@ -78,7 +77,7 @@ Autre option : Vercel (`vercel.json` est prêt).
 
 ## Multijoueur en ligne (Supabase)
 Projet : `https://lbekkewfpdktriirloga.supabase.co` (clé publique dans `.env` et `src/services/supabase.ts`).
-1. SQL Editor, dans l'ordre : `schema.sql`, `002_parties.sql`, `003_securite.sql`, **`004_regles.sql`** → Run.
+1. SQL Editor, dans l'ordre : `schema.sql`, `002_parties.sql`, `003_securite.sql`, `004_regles.sql`, `005_voix.sql`, **`006_morpion.sql`** → Run.
 2. Authentication > Sign In / Providers : **Anonymous sign-ins** activé (jeu en invité).
 3. Créer une salle sur un appareil, rejoindre avec le code sur l'autre.
 Le serveur vérifie chaque coup. Si un joueur perd le réseau, la partie reprend à son retour.

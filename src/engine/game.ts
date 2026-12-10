@@ -1,19 +1,19 @@
 // Moteur du Carreau chinois, indépendant de l'interface (cahier des charges §11, phase 3).
 //
-// Règles officielles du projet :
-// 1. Chaque joueur possède 3 pions.
-// 2. Les joueurs placent leurs pions alternativement sur le plateau.
-// 3. Le premier joueur qui aligne ses 3 pions gagne immédiatement.
-// 4. Si les deux joueurs ont placé leurs 3 pions sans alignement : match nul.
-// 5. Il n'y a aucune phase de déplacement après le placement.
-// (Le code de la phase de déplacement est gardé, désactivé par RULES.movementPhase.)
+// Règles du morpion classique :
+// 1. Grille de 9 cases. Le joueur 1 joue les X, le joueur 2 les O.
+// 2. Chacun pose son symbole à son tour dans une case libre.
+// 3. Le premier qui aligne 3 symboles (ligne, colonne ou diagonale) gagne.
+// 4. Si les 9 cases sont remplies sans alignement : match nul.
+// (Le code d'une phase de déplacement est gardé, désactivé par RULES.movementPhase.)
 import { NEIGHBORS, POINTS, WIN_LINES, type Point } from './board';
 
 export type Player = 1 | 2;
 export type Cell = Player | null;
 
 export const RULES = {
-  piecesPerPlayer: 3,
+  /** Au morpion, on pose jusqu'à remplir la grille (5 X et 4 O au maximum). */
+  piecesPerPlayer: 5,
   /** Phase de déplacement après la pose. Désactivée : la partie s'arrête quand les 6 pions sont posés. */
   movementPhase: false,
   /** Interdire le centre pour le tout premier pion posé. Désactivé (pas dans les règles). */
@@ -128,7 +128,8 @@ export function applyMove(s: GameState, m: Move): GameState {
   const line = findLine(board, s.turn);
   if (line) return { ...next, status: 'won', winner: s.turn, winLine: line, reason: 'alignment' };
 
-  // Tous les pions posés sans alignement : match nul (pas de phase de déplacement).
+  // Grille pleine sans alignement : match nul.
+  if (board.every((c) => c !== null)) return { ...next, status: 'draw', reason: 'full' };
   if (phase === 'movement' && !RULES.movementPhase) return { ...next, status: 'draw', reason: 'full' };
 
   // 2. Répétition (phase de déplacement seulement)

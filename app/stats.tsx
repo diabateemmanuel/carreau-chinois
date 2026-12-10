@@ -13,7 +13,7 @@ function fmtDate(t: number) {
 export default function Stats() {
   const { list } = useHistory();
   const ai = list.filter((m) => m.mode === 'ai');
-  // Contre l'ordinateur, le joueur humain a toujours les pions noirs (joueur 1).
+  // Contre l'ordinateur, le joueur humain a toujours les X (joueur 1).
   const aiWon = ai.filter((m) => m.wins1 > m.wins2).length;
   const aiLost = ai.filter((m) => m.wins2 > m.wins1).length;
   const games = list.reduce((n, m) => n + m.games, 0);

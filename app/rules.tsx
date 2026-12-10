@@ -15,25 +15,23 @@ const STEPS: {
   title: string;
   text: string;
   board: Cell[];
-  targets?: Point[];
   win?: Point[];
 }[] = [
   {
-    title: '1. On pose',
-    text: 'Chaque joueur possède 3 pions. On les pose chacun son tour sur un point libre du plateau.',
+    title: 'Chacun son tour',
+    text: 'Le joueur X et le joueur O placent leur symbole à tour de rôle dans une case libre de la grille.',
     board: B('N...B..N.'),
-    targets: [1, 2, 3, 5, 6, 8],
   },
   {
-    title: '2. On aligne',
-    text: 'Le premier qui aligne ses 3 pions sur une ligne, une colonne ou une diagonale gagne immédiatement.',
-    board: B('B.NBN.N..'),
+    title: 'Trois alignés, c’est gagné',
+    text: 'Le premier qui aligne trois symboles sur une ligne, une colonne ou une diagonale gagne la partie.',
+    board: B('NBNBN.N.B'),
     win: [2, 4, 6],
   },
   {
-    title: '3. Sinon, match nul',
-    text: 'Si les 6 pions sont posés et que personne n’a aligné les siens, c’est match nul. On ne déplace jamais les pions.',
-    board: B('NBN.B.BN.'),
+    title: 'Grille pleine, match nul',
+    text: 'Si les 9 cases sont remplies sans qu’aucun alignement ne soit fait, la partie est nulle.',
+    board: B('NBNNBBBNN'),
   },
 ];
 
@@ -49,7 +47,7 @@ export default function Rules() {
               board={st.board}
               ids={st.board.map((c, i) => (c ? IDS[i] : null))}
               selected={null}
-              targets={st.targets ?? []}
+              targets={[]}
               winLine={st.win ?? null}
               disabled
               onPressPoint={() => {}}
@@ -57,6 +55,11 @@ export default function Rules() {
           </View>
         </View>
       ))}
+
+      <View style={s.card}>
+        <Text style={s.title}>Astuce</Text>
+        <Text style={s.text}>Si tu commences, joue dans un coin. Si l’autre ne répond pas au centre, tu peux souvent préparer deux alignements à la fois : il ne pourra en bloquer qu’un.</Text>
+      </View>
 
       <View style={s.card}>
         <Text style={s.title}>Un match</Text>

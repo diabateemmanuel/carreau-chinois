@@ -24,8 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
   effectsVolume: 1,
   tauntEnabled: true,
   haptics: true,
-  name1: 'Noir',
-  name2: 'Bois',
+  name1: 'Joueur X',
+  name2: 'Joueur O',
 };
 
 let current: Settings = DEFAULT_SETTINGS;
@@ -51,8 +51,9 @@ function sanitize(s: any): Settings {
     effectsVolume: v01(s?.effectsVolume, d.effectsVolume),
     tauntEnabled: b(s?.tauntEnabled, d.tauntEnabled),
     haptics: b(s?.haptics, d.haptics),
-    name1: name(s?.name1, d.name1),
-    name2: name(s?.name2, d.name2),
+    // Anciens noms par défaut (version à pions) remplacés par les nouveaux.
+    name1: s?.name1 === 'Noir' ? d.name1 : name(s?.name1, d.name1),
+    name2: s?.name2 === 'Bois' ? d.name2 : name(s?.name2, d.name2),
   };
 }
 

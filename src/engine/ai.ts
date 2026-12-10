@@ -1,7 +1,7 @@
 // Adversaire ordinateur.
 // facile : joue surtout au hasard, prend parfois une victoire évidente.
 // moyen  : voit 2 coups à l'avance, se trompe de temps en temps.
-// difficile : cherche 7 coups à l'avance (négamax + élagage alpha-bêta).
+// difficile : calcule la partie jusqu'au bout (négamax + élagage alpha-bêta) : il ne perd jamais.
 import { applyMove, legalMoves, type GameState, type Move, type Player } from './game';
 import { WIN_LINES } from './board';
 
@@ -77,5 +77,5 @@ export function chooseMove(s: GameState, level: Level): Move {
     if (Math.random() < 0.2) return pick(all);
     return pick(bestMoves(s, 2));
   }
-  return pick(bestMoves(s, 7));
+  return pick(bestMoves(s, 9));
 }

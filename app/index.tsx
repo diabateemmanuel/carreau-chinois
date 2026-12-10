@@ -31,10 +31,10 @@ export default function Home() {
   const intro = (
     <View style={[s.intro, wide && { maxWidth: 440 }]}>
       <Text style={[s.headline, wide && s.headlineWide]} accessibilityRole="header">
-        Aligne tes trois pions avant l’autre.
+        Trois X ou trois O alignés, et c’est gagné.
       </Text>
       <Text style={[s.lead, !wide && { textAlign: 'center' }]}>
-        Un jeu de stratégie rapide : à deux sur le même écran, contre l’ordi, ou en ligne avec un ami.
+        Le morpion, en mieux : à deux sur le même écran, contre l’ordi en trois niveaux, ou en ligne avec un ami et le chat vocal.
       </Text>
     </View>
   );
