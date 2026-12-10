@@ -224,7 +224,7 @@ export function watchReactions(roomId: string, myId: string, onReaction: (code: 
 // ---------------- Noms des joueurs en ligne ----------------
 /** Nettoie un nom : espaces, caractères invisibles, longueur (2 à 16 caractères). */
 export function cleanName(raw: string): string {
-  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 }
 
 /** Enregistre ton nom pour que l'adversaire le voie. */
@@ -239,5 +239,6 @@ export async function setMyName(name: string): Promise<void> {
 /** Nom choisi par un joueur (ou null s'il n'en a pas). */
 export async function getName(userId: string): Promise<string | null> {
   const { data } = await supabase.from('profiles').select('username').eq('id', userId).maybeSingle();
-  return (data as any)?.username ?? null;
+  const n = cleanName(String((data as any)?.username ?? ''));
+  return n.length >= 2 ? n : null;
 }
