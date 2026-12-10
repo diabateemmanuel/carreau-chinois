@@ -1,3 +1,4 @@
+import { makeStyles } from '../constants/theme';
 // Conteneur commun : centre le contenu, limite la largeur sur grand écran,
 // respecte les zones sûres (encoche, barre de navigation) et défile si l'écran est trop petit.
 import type { ReactNode } from 'react';
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function Screen({ children, maxWidth = 460, center = true, style }: Props) {
+  const s = useS();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
@@ -28,7 +30,7 @@ export function Screen({ children, maxWidth = 460, center = true, style }: Props
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   scroll: { flexGrow: 1, alignItems: 'center', paddingTop: 16 },
   inner: { width: '100%', paddingHorizontal: 20 },
-});
+}));

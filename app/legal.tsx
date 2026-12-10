@@ -7,7 +7,7 @@ import { Btn } from '../src/components/Btn';
 import { clearHistory } from '../src/store/history';
 import { updateSettings, DEFAULT_SETTINGS } from '../src/store/settings';
 import { supabase } from '../src/services/supabase';
-import { colors, fonts, radius } from '../src/constants/theme';
+import { fonts, radius, makeStyles } from '../src/constants/theme';
 
 // ---- À compléter par l'éditeur ----
 const EDITEUR = {
@@ -19,6 +19,7 @@ const EDITEUR = {
 const MAJ = '10 décembre 2026';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const s = useS();
   return (
     <View style={s.section}>
       <Text style={s.h2} accessibilityRole="header">{title}</Text>
@@ -26,9 +27,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     </View>
   );
 }
-const P = ({ children }: { children: ReactNode }) => <Text style={s.p}>{children}</Text>;
+function P({ children }: { children: ReactNode }) {
+  const s = useS();
+  return <Text style={s.p}>{children}</Text>;
+}
 
 export default function Legal() {
+  const s = useS();
   const [erased, setErased] = useState(false);
 
   const eraseLocal = async () => {
@@ -87,7 +92,7 @@ export default function Legal() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   h1: { fontFamily: fonts.heavy, fontSize: 30, lineHeight: 33, letterSpacing: -1, color: colors.text, marginTop: 8 },
   updated: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, marginTop: 6, marginBottom: 8 },
   section: {
@@ -96,4 +101,4 @@ const s = StyleSheet.create({
   },
   h2: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
   p: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.text, maxWidth: 620 },
-});
+}));

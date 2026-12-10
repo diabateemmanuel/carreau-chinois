@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Animated, Platform } from 'react-native';
 import { Icon } from './Icon';
-import { colors, radius, fonts } from '../constants/theme';
+import { radius, fonts, makeStyles, useColors } from '../constants/theme';
 import type { VoiceLevels, VoiceState } from '../services/voice';
 
 type Props = VoiceState & {
@@ -20,6 +20,7 @@ const web = Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null;
 
 /** 4 petites barres qui montent avec le volume. */
 function Bars({ level, color }: { level: Animated.Value; color: string }) {
+  const s = useS();
   return (
     <View style={s.bars}>
       {[0.45, 1, 0.7, 0.35].map((k, i) => (
@@ -39,6 +40,8 @@ function Bars({ level, color }: { level: Animated.Value; color: string }) {
 }
 
 export function VoiceBar(v: Props) {
+  const s = useS();
+  const colors = useColors();
   const me = useRef(new Animated.Value(0)).current;
   const them = useRef(new Animated.Value(0)).current;
   const [talking, setTalking] = useState(false);
@@ -67,8 +70,8 @@ export function VoiceBar(v: Props) {
   return (
     <View style={[s.wrap, v.status === 'connected' && s.live]}>
       <View style={s.row}>
-        <Bars level={them} color={v.remoteActive ? colors.secondary : '#D9CFBD'} />
-        <Text style={[s.label, v.error && { color: '#A93A18' }]} numberOfLines={3}>{label}</Text>
+        <Bars level={them} color={v.remoteActive ? colors.secondary : colors.switchOff} />
+        <Text style={[s.label, v.error && { color: colors.danger }]} numberOfLines={3}>{label}</Text>
         <Pressable
           onPress={v.toggleRemote}
           disabled={!v.remoteActive}
@@ -82,16 +85,16 @@ export function VoiceBar(v: Props) {
           onPress={v.toggleMic}
           accessibilityRole="button"
           accessibilityLabel={v.micOn ? 'Fermer mon micro' : 'Ouvrir mon micro'}
-          style={(st: any) => [s.btn, s.main, web, v.micOn && { backgroundColor: '#2E9E57' }, st.pressed && s.pressed]}
+          style={(st: any) => [s.btn, s.main, web, v.micOn && { backgroundColor: colors.success }, st.pressed && s.pressed]}
         >
-          <Icon name={v.micOn ? 'mic' : 'micOff'} size={18} color="#fff" />
+          <Icon name={v.micOn ? 'mic' : 'micOff'} size={18} color={colors.onPrimary} />
         </Pressable>
-        {v.micOn && <Bars level={me} color="#2E9E57" />}
+        {v.micOn && <Bars level={me} color={colors.success} />}
       </View>
 
       {v.needsUnlock && (
         <Pressable onPress={v.unlock} style={(st: any) => [s.unlock, web, st.pressed && s.pressed]} accessibilityRole="button">
-          <Icon name="speaker" size={15} color="#fff" />
+          <Icon name="speaker" size={15} color={colors.onPrimary} />
           <Text style={s.unlockTxt}>Touche ici pour entendre l’adversaire</Text>
         </Pressable>
       )}
@@ -99,24 +102,24 @@ export function VoiceBar(v: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   wrap: {
     backgroundColor: colors.card, borderRadius: radius, paddingVertical: 8, paddingHorizontal: 12,
     borderWidth: 1, borderColor: colors.border, gap: 8,
   },
-  live: { borderColor: '#2E9E57' },
+  live: { borderColor: colors.success },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bars: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 22, width: 22 },
   bar: { width: 4, height: 22, borderRadius: 2 },
   label: { flex: 1, fontSize: 13, fontFamily: fonts.semi, color: colors.text },
-  btn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1E9DA' },
-  btnHover: { backgroundColor: '#E8DCC6' },
+  btn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sand },
+  btnHover: { backgroundColor: colors.border },
   main: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary },
   pressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
   unlock: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: colors.secondary, borderRadius: 10, paddingVertical: 8,
   },
-  unlockTxt: { color: '#fff', fontFamily: fonts.heavy, fontSize: 13 },
+  unlockTxt: { color: colors.onPrimary, fontFamily: fonts.heavy, fontSize: 13 },
   note: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted, textAlign: 'center' },
-});
+}));

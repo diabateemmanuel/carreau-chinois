@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, StyleSheet, Platform, View } from 'react-native';
 import { FadeIn } from './FadeIn';
 import { REACTIONS, reactionText, type ReactionCode } from '../services/online';
-import { colors, fonts } from '../constants/theme';
+import { fonts, makeStyles } from '../constants/theme';
 
 const web = Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null;
 
 export function ReactionBar({ onSend }: { onSend: (c: ReactionCode) => void }) {
+  const s = useS();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.bar} accessibilityLabel="Réactions rapides">
       {REACTIONS.map((r) => (
@@ -27,6 +28,7 @@ export function ReactionBar({ onSend }: { onSend: (c: ReactionCode) => void }) {
 
 /** Bulle visible 2,6 s. `at` change à chaque nouvelle réaction. */
 export function Bubble({ reaction, align = 'right' }: { reaction: { code: string; at: number } | null; align?: 'left' | 'right' }) {
+  const s = useS();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!reaction) return;
@@ -47,7 +49,7 @@ export function Bubble({ reaction, align = 'right' }: { reaction: { code: string
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   bar: { gap: 8, paddingVertical: 2, paddingHorizontal: 2 },
   chip: {
     paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18,
@@ -58,8 +60,8 @@ const s = StyleSheet.create({
   chipTxt: { fontFamily: fonts.semi, fontSize: 14, color: colors.text },
   bubbleWrap: { position: 'absolute', top: -30, zIndex: 10 },
   bubble: {
-    backgroundColor: colors.text, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14,
+    backgroundColor: colors.inverse, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14,
     shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
-  bubbleTxt: { fontFamily: fonts.bold, fontSize: 14, color: '#FFFFFF' },
-});
+  bubbleTxt: { fontFamily: fonts.bold, fontSize: 14, color: colors.onInverse },
+}));

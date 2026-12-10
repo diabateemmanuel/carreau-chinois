@@ -1,9 +1,11 @@
+import { makeStyles } from '../src/constants/theme';
 import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { Btn } from '../src/components/Btn';
 import { Screen } from '../src/components/Screen';
 
 export default function Lobby() {
+  const s = useS();
   return (
     <Screen>
       <View style={s.list}>
@@ -14,4 +16,4 @@ export default function Lobby() {
   );
 }
 
-const s = StyleSheet.create({ list: { gap: 12 } });
+const useS = makeStyles((colors) => ({ list: { gap: 12 } }));

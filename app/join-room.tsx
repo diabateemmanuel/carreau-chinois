@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Btn } from '../src/components/Btn';
 import { Screen } from '../src/components/Screen';
 import { useLayout } from '../src/hooks/useLayout';
-import { colors, radius, fonts } from '../src/constants/theme';
+import { radius, fonts, makeStyles, useColors } from '../src/constants/theme';
 import { joinRoom } from '../src/services/online';
 import { errorText } from '../src/services/supabase';
 
@@ -12,6 +12,8 @@ import { errorText } from '../src/services/supabase';
 const clean = (s: string) => s.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
 
 export default function JoinRoom() {
+  const colors = useColors();
+  const s = useS();
   const params = useLocalSearchParams<{ code?: string }>();
   // Code pré-rempli quand on arrive par un lien partagé.
   const [code, setCode] = useState(() => clean(String(params.code ?? '')));
@@ -45,7 +47,7 @@ export default function JoinRoom() {
           autoCorrect={false}
           autoFocus
           placeholder="CODE"
-          placeholderTextColor="#C9BBA3"
+          placeholderTextColor={colors.faint}
           style={[s.input, { fontSize: 30 * k, letterSpacing: 6 * k }]}
           onSubmitEditing={join}
         />
@@ -56,10 +58,10 @@ export default function JoinRoom() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   input: {
-    backgroundColor: '#fff', borderRadius: radius, borderWidth: 2, borderColor: colors.border,
+    backgroundColor: colors.card, borderRadius: radius, borderWidth: 2, borderColor: colors.border,
     textAlign: 'center', paddingVertical: 12, fontFamily: fonts.heavy, color: colors.text,
   },
-  err: { textAlign: 'center', color: '#A93A18', fontFamily: fonts.bold, marginTop: 10 },
-});
+  err: { textAlign: 'center', color: colors.danger, fontFamily: fonts.bold, marginTop: 10 },
+}));

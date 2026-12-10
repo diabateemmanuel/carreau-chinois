@@ -2,7 +2,7 @@
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useHistory, clearHistory, type MatchRecord } from '../src/store/history';
 import { Screen } from '../src/components/Screen';
-import { colors, radius, fonts } from '../src/constants/theme';
+import { radius, fonts, makeStyles } from '../src/constants/theme';
 
 function fmtDate(t: number) {
   const d = new Date(t);
@@ -11,6 +11,7 @@ function fmtDate(t: number) {
 }
 
 export default function Stats() {
+  const s = useS();
   const { list } = useHistory();
   const ai = list.filter((m) => m.mode === 'ai');
   // Contre l'ordinateur, le joueur humain a toujours les X (joueur 1).
@@ -48,6 +49,7 @@ export default function Stats() {
 }
 
 function Tile({ value, label }: { value: number | string; label: string }) {
+  const s = useS();
   return (
     <View style={s.tile}>
       <Text style={s.tileVal} adjustsFontSizeToFit numberOfLines={1}>{value}</Text>
@@ -57,6 +59,7 @@ function Tile({ value, label }: { value: number | string; label: string }) {
 }
 
 function Item({ m }: { m: MatchRecord }) {
+  const s = useS();
   const w = m.wins1 > m.wins2 ? 1 : m.wins2 > m.wins1 ? 2 : 0;
   return (
     <View style={s.item}>
@@ -74,7 +77,7 @@ function Item({ m }: { m: MatchRecord }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   tiles: { flexDirection: 'row', gap: 10 },
   tile: {
     flex: 1, backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.border,
@@ -96,4 +99,4 @@ const s = StyleSheet.create({
   itemSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted, marginTop: 2 },
   clear: { alignSelf: 'center', marginTop: 20, padding: 10 },
   clearTxt: { color: colors.primary, fontFamily: fonts.bold },
-});
+}));

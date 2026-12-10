@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View, StyleSheet, Platform, type ViewStyle } from 'react-native';
-import { colors, radius, fonts } from '../constants/theme';
+import { radius, fonts, makeStyles, useColors, type Palette } from '../constants/theme';
 
 type Variant = 'solid' | 'dark' | 'outline' | 'ghost';
 
@@ -14,20 +14,14 @@ type Props = {
   style?: ViewStyle;
 };
 
-const BG: Record<Variant, string> = {
-  solid: colors.primary,
-  dark: colors.text,
-  outline: 'transparent',
-  ghost: 'transparent',
-};
-const BG_HOVER: Record<Variant, string> = {
-  solid: '#D04A22',
-  dark: '#000',
-  outline: 'rgba(29,29,31,0.06)',
-  ghost: 'rgba(29,29,31,0.06)',
-};
+const bgFor = (c: Palette, v: Variant, hover: boolean) =>
+  v === 'solid' ? (hover ? c.primaryDark : c.primary)
+  : v === 'dark' ? (hover ? c.muted : c.inverse)
+  : hover ? c.subtle : 'transparent';
 
 export function Btn({ title, onPress, variant = 'solid', size = 'md', icon, disabled, style }: Props) {
+  const s = useS();
+  const colors = useColors();
   const light = variant === 'outline' || variant === 'ghost';
   return (
     <Pressable
@@ -39,7 +33,7 @@ export function Btn({ title, onPress, variant = 'solid', size = 'md', icon, disa
       style={(state: any) => [
         s.btn,
         size === 'sm' && s.sm,
-        { backgroundColor: state.hovered && !disabled ? BG_HOVER[variant] : BG[variant] },
+        { backgroundColor: bgFor(colors, variant, !!state.hovered && !disabled) },
         variant === 'solid' && s.solid,
         variant === 'dark' && s.darkEdge,
         variant === 'outline' && s.outline,
@@ -51,7 +45,7 @@ export function Btn({ title, onPress, variant = 'solid', size = 'md', icon, disa
     >
       <View style={s.row}>
         {icon}
-        <Text style={[s.txt, size === 'sm' && s.txtSm, light && { color: colors.text }]} numberOfLines={1}>
+        <Text style={[s.txt, size === 'sm' && s.txtSm, { color: light ? colors.text : variant === 'dark' ? colors.onInverse : colors.onPrimary }]} numberOfLines={1}>
           {title}
         </Text>
       </View>
@@ -59,15 +53,15 @@ export function Btn({ title, onPress, variant = 'solid', size = 'md', icon, disa
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   btn: { minHeight: 50, paddingVertical: 13, paddingHorizontal: 18, borderRadius: radius, alignItems: 'center', justifyContent: 'center' },
   sm: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 19 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  solid: { borderBottomWidth: 3, borderBottomColor: '#A93A18' },
-  darkEdge: { borderBottomWidth: 3, borderBottomColor: '#000' },
+  solid: { borderBottomWidth: 3, borderBottomColor: colors.primaryDark },
+  darkEdge: { borderBottomWidth: 3, borderBottomColor: colors.muted },
   outline: { borderWidth: 2, borderColor: colors.text },
   disabled: { opacity: 0.35 },
   pressed: { transform: [{ translateY: 1 }, { scale: 0.97 }], opacity: 0.92 },
-  txt: { color: '#fff', fontSize: 17, fontFamily: fonts.bold },
+  txt: { color: colors.onPrimary, fontSize: 17, fontFamily: fonts.bold },
   txtSm: { fontFamily: fonts.regular, fontSize: 14 },
-});
+}));

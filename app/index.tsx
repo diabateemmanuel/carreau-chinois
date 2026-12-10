@@ -6,7 +6,7 @@ import { Btn } from '../src/components/Btn';
 import { FadeIn } from '../src/components/FadeIn';
 import { DemoBoard } from '../src/components/DemoBoard';
 import { useLayout } from '../src/hooks/useLayout';
-import { colors, fonts } from '../src/constants/theme';
+import { fonts, makeStyles } from '../src/constants/theme';
 import { useState } from 'react';
 import { useOngoing, clearOngoing, ongoingLabel, type Ongoing } from '../src/store/ongoing';
 import { Mark } from '../src/components/Mark';
@@ -14,6 +14,7 @@ import { Mark } from '../src/components/Mark';
 const web = Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null;
 
 function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const s = useS();
   return (
     <Pressable
       onPress={onPress}
@@ -28,6 +29,7 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
 
 /** Rappel d'un match en cours, avec Reprendre / Abandonner (confirmation en 2 temps). */
 function OngoingBanner({ o }: { o: Ongoing }) {
+  const s = useS();
   const [sure, setSure] = useState(false);
   const w1 = o.results.filter((r) => r === 1).length;
   const w2 = o.results.filter((r) => r === 2).length;
@@ -67,6 +69,7 @@ function OngoingBanner({ o }: { o: Ongoing }) {
 }
 
 export default function Home() {
+  const s = useS();
   const ongoing = useOngoing();
   const { wide, width, height } = useLayout();
   const insets = useSafeAreaInsets();
@@ -138,8 +141,8 @@ export default function Home() {
   );
 }
 
-const s = StyleSheet.create({
-  ongoing: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 2, borderColor: colors.text, padding: 14, gap: 6, marginBottom: 6 },
+const useS = makeStyles((colors) => ({
+  ongoing: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 2, borderColor: colors.text, padding: 14, gap: 6, marginBottom: 6 },
   ongoingHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ongoingDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary },
   ongoingTitle: { fontFamily: fonts.heavy, fontSize: 16, color: colors.text },
@@ -176,4 +179,4 @@ const s = StyleSheet.create({
   footTxt: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
   footLink: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 6, borderRadius: 6 },
   footLinkTxt: { fontFamily: fonts.semi, fontSize: 13, color: colors.text, textDecorationLine: 'underline' },
-});
+}));

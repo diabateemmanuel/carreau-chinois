@@ -1,3 +1,4 @@
+import { makeStyles, useColors, type Palette } from '../constants/theme';
 // Grille du morpion : 9 cases, X et O qui apparaissent avec un petit rebond,
 // ligne gagnante tracée par-dessus. Interface identique à l'ancien plateau.
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +12,8 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 const NATIVE = Platform.OS !== 'web';
 
 /** Couleurs des joueurs (utilisées aussi par les cartes et les confettis). */
+/** Couleur de chaque joueur dans le thème affiché. */
+export const playerColor = (c: Palette, p: Player) => (p === 1 ? c.markX : c.markO);
 export const PLAYER_COLORS: Record<Player, { fill: string; border: string }> = {
   1: { fill: MARK_COLORS[1], border: MARK_COLORS[1] },
   2: { fill: MARK_COLORS[2], border: MARK_COLORS[2] },
@@ -31,6 +34,8 @@ type Props = {
 };
 
 export function Board({ board, ids, winLine, hint = null, tips = null, last = null, turn = 1, disabled, onPressPoint }: Props) {
+  const colors = useColors();
+  const s = useS();
   const [size, setSize] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -51,19 +56,19 @@ export function Board({ board, ids, winLine, hint = null, tips = null, last = nu
           <Svg width={size} height={size} style={StyleSheet.absoluteFill as any}>
             <Defs>
               <LinearGradient id="cadre" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#F6B85A" />
-                <Stop offset="1" stopColor="#E9962F" />
+                <Stop offset="0" stopColor={colors.boardFrom} />
+                <Stop offset="1" stopColor={colors.boardTo} />
               </LinearGradient>
             </Defs>
             <Rect x={0} y={0} width={size} height={size} rx={size * 0.06} fill="url(#cadre)" />
-            <Rect x={pad * 0.45} y={pad * 0.45} width={size - pad * 0.9} height={size - pad * 0.9} rx={size * 0.045} fill="#FFF7E8" />
+            <Rect x={pad * 0.45} y={pad * 0.45} width={size - pad * 0.9} height={size - pad * 0.9} rx={size * 0.045} fill={colors.boardInner} />
             {[1, 2].map((i) => (
               <Line key={`v${i}`} x1={pad + cell * i} y1={pad + cell * 0.12} x2={pad + cell * i} y2={size - pad - cell * 0.12}
-                stroke="#9A5B2E" strokeWidth={line} strokeLinecap="round" />
+                stroke={colors.gridLine} strokeWidth={line} strokeLinecap="round" />
             ))}
             {[1, 2].map((i) => (
               <Line key={`h${i}`} x1={pad + cell * 0.12} y1={pad + cell * i} x2={size - pad - cell * 0.12} y2={pad + cell * i}
-                stroke="#9A5B2E" strokeWidth={line} strokeLinecap="round" />
+                stroke={colors.gridLine} strokeWidth={line} strokeLinecap="round" />
             ))}
           </Svg>
 
@@ -152,6 +157,7 @@ function MarkView({ player, size, win }: { player: Player; size: number; win: bo
 
 /** Trait qui barre les 3 symboles alignés, tracé de gauche à droite. */
 function WinStroke({ from, to, size, width }: { from: { x: number; y: number }; to: { x: number; y: number }; size: number; width: number }) {
+  const colors = useColors();
   const reduced = useReducedMotion();
   const p = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   const [k, setK] = useState(reduced ? 1 : 0);
@@ -169,20 +175,20 @@ function WinStroke({ from, to, size, width }: { from: { x: number; y: number }; 
   const end = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
   return (
     <Svg width={size} height={size} style={StyleSheet.absoluteFill as any} pointerEvents="none">
-      <Line x1={a.x} y1={a.y} x2={end.x} y2={end.y} stroke="#F3A712" strokeOpacity={0.75} strokeWidth={width} strokeLinecap="round" />
+      <Line x1={a.x} y1={a.y} x2={end.x} y2={end.y} stroke={colors.accent} strokeOpacity={0.75} strokeWidth={width} strokeLinecap="round" />
     </Svg>
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   outer: { flex: 1, alignItems: 'center', justifyContent: 'center', width: '100%' },
   cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  hover: { backgroundColor: 'rgba(242,165,65,0.16)' },
-  last: { backgroundColor: 'rgba(242,165,65,0.12)' },
-  hint: { backgroundColor: 'rgba(255,224,102,0.35)' },
+  hover: { backgroundColor: colors.hover },
+  last: { backgroundColor: colors.lastMove },
+  hint: { backgroundColor: colors.hint },
   tip: { position: 'absolute', right: '12%', bottom: '12%' },
-  tipWin: { backgroundColor: '#2E9E5B' },
-  tipBlock: { backgroundColor: '#C0392B' },
-  tipBest: { backgroundColor: '#8A7F6E' },
+  tipWin: { backgroundColor: colors.success },
+  tipBlock: { backgroundColor: colors.danger },
+  tipBest: { backgroundColor: colors.muted },
   tipForced: { backgroundColor: '#D4A017' },
-});
+}));

@@ -6,10 +6,11 @@ import { useMusic } from '../hooks/useMusic';
 import { togglePlayPause, next } from '../audio/backgroundMusic';
 import { updateSettings } from '../store/settings';
 import { Icon, type IconName } from './Icon';
-import { colors, radius, fonts } from '../constants/theme';
+import { radius, fonts, makeStyles, useColors } from '../constants/theme';
 
 /** Petit égaliseur animé pendant la lecture. */
 function Equalizer({ playing }: { playing: boolean }) {
+  const s = useS();
   const reduced = useReducedMotion();
   const vals = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
   useEffect(() => {
@@ -34,6 +35,7 @@ function Equalizer({ playing }: { playing: boolean }) {
 
 /** compact : sans le réglage du volume (téléphone, sous la grille). */
 export function MusicControls({ compact = false }: { compact?: boolean }) {
+  const s = useS();
   const m = useMusic();
 
   return (
@@ -57,6 +59,8 @@ export function MusicControls({ compact = false }: { compact?: boolean }) {
 }
 
 function Btn({ icon, onPress, label, main }: { icon: IconName; onPress: () => void; label: string; main?: boolean }) {
+  const s = useS();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -64,12 +68,12 @@ function Btn({ icon, onPress, label, main }: { icon: IconName; onPress: () => vo
       accessibilityLabel={label}
       style={({ pressed }) => [s.btn, main && s.main, pressed && { opacity: 0.7 }]}
     >
-      <Icon name={icon} size={main ? 18 : 14} color={main ? '#fff' : colors.text} />
+      <Icon name={icon} size={main ? 18 : 14} color={main ? colors.onPrimary : colors.text} />
     </Pressable>
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   eq: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 18, width: 16 },
   eqBar: { width: 4, height: 18, borderRadius: 2, backgroundColor: colors.primary },
   bar: {
@@ -84,7 +88,7 @@ const s = StyleSheet.create({
   vol: { width: 26, textAlign: 'center', fontFamily: fonts.regular, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
   btn: {
     width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#F1E9DA',
+    backgroundColor: colors.sand,
   },
   main: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary },
-});
+}));

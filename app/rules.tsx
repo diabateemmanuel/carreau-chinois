@@ -6,7 +6,7 @@ import { Board } from '../src/components/Board';
 import { Btn } from '../src/components/Btn';
 import type { Cell } from '../src/engine/game';
 import type { Point } from '../src/engine/board';
-import { colors, radius, fonts } from '../src/constants/theme';
+import { radius, fonts, makeStyles } from '../src/constants/theme';
 
 const B = (s: string): Cell[] => s.split('').map((c) => (c === 'N' ? 1 : c === 'B' ? 2 : null));
 const IDS = Array.from({ length: 9 }, (_, i) => i + 1);
@@ -36,6 +36,7 @@ const STEPS: {
 ];
 
 export default function Rules() {
+  const s = useS();
   return (
     <Screen center={false} maxWidth={560}>
       {STEPS.map((st) => (
@@ -71,7 +72,7 @@ export default function Rules() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   card: {
     backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.border,
     padding: 16, marginBottom: 12,
@@ -79,4 +80,4 @@ const s = StyleSheet.create({
   title: { fontSize: 18, fontFamily: fonts.heavy, color: colors.text },
   text: { fontFamily: fonts.regular, fontSize: 15, color: colors.text, marginTop: 4, lineHeight: 21 },
   board: { height: 220, marginTop: 12 },
-});
+}));

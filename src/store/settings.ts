@@ -14,6 +14,7 @@ export type Settings = {
   name1: string;
   name2: string;
   myName: string; // ton nom contre l'ordi et en ligne
+  theme: 'auto' | 'light' | 'dark'; // apparence
 };
 
 const KEY = 'cc.settings.v1';
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   name1: 'Joueur X',
   name2: 'Joueur O',
   myName: '',
+  theme: 'auto',
 };
 
 let current: Settings = DEFAULT_SETTINGS;
@@ -57,6 +59,7 @@ function sanitize(s: any): Settings {
     name1: s?.name1 === 'Noir' ? d.name1 : name(s?.name1, d.name1),
     name2: s?.name2 === 'Bois' ? d.name2 : name(s?.name2, d.name2),
     myName: name(s?.myName, d.myName),
+    theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : 'auto',
   };
 }
 

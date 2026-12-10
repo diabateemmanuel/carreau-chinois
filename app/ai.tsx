@@ -2,7 +2,7 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '../src/components/Screen';
-import { colors, radius, fonts } from '../src/constants/theme';
+import { radius, fonts, makeStyles } from '../src/constants/theme';
 
 const LEVELS = [
   { id: 'facile', title: 'Facile', sub: 'Pour découvrir le jeu' },
@@ -11,6 +11,7 @@ const LEVELS = [
 ] as const;
 
 export default function ChooseLevel() {
+  const s = useS();
   return (
     <Screen>
       <Text style={s.h}>Tu joues les X. Le premier à jouer change à chaque partie.</Text>
@@ -30,7 +31,7 @@ export default function ChooseLevel() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   h: { textAlign: 'center', color: colors.muted, fontFamily: fonts.regular, fontSize: 15, marginBottom: 16 },
   list: { gap: 10 },
   card: {
@@ -39,4 +40,4 @@ const s = StyleSheet.create({
   },
   title: { fontSize: 19, fontFamily: fonts.heavy, color: colors.text },
   sub: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted, marginTop: 2 },
-});
+}));

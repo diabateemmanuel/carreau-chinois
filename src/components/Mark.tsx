@@ -1,12 +1,14 @@
 // Symboles du morpion : X (joueur 1, encre) et O (joueur 2, terracotta), dessinés en SVG.
 import Svg, { Path, Circle } from 'react-native-svg';
 import type { Player } from '../engine/game';
+import { useColors } from '../constants/theme';
 
 export const MARK_COLORS: Record<Player, string> = { 1: '#1D1D1F', 2: '#E4572E' };
 export const MARK_LABEL: Record<Player, string> = { 1: 'X', 2: 'O' };
 
 export function Mark({ player, size, color }: { player: Player; size: number; color?: string }) {
-  const c = color ?? MARK_COLORS[player];
+  const colors = useColors();
+  const c = color ?? (player === 1 ? colors.markX : colors.markO);
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       {player === 1 ? (

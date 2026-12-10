@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { View, ActivityIndicator, Platform } from 'react-native';
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useFonts } from '@expo-google-fonts/bricolage-grotesque/useFonts';
 import { BricolageGrotesque_400Regular } from '@expo-google-fonts/bricolage-grotesque/400Regular';
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
@@ -9,10 +10,22 @@ import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-gr
 import { initAudio } from '../src/audio/audioManager';
 import { loadSettings } from '../src/store/settings';
 import { loadHistory } from '../src/store/history';
-import { colors, fonts } from '../src/constants/theme';
+import { fonts, useColors, useScheme } from '../src/constants/theme';
 import { HeaderBack, HeaderHome } from '../src/components/HeaderButtons';
 
 export default function RootLayout() {
+  const colors = useColors();
+  const scheme = useScheme();
+  // Web : fond de la page et couleur de la barre du navigateur suivent le thème.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const d: any = (globalThis as any).document;
+    if (!d) return;
+    d.documentElement.style.backgroundColor = colors.bg;
+    d.documentElement.style.colorScheme = scheme;
+    if (d.body) d.body.style.backgroundColor = colors.bg;
+    d.querySelectorAll('meta[name="theme-color"]').forEach((m: any) => m.setAttribute('content', colors.bg));
+  }, [scheme, colors.bg]);
   const [loaded, error] = useFonts({
     BricolageGrotesque_400Regular,
     BricolageGrotesque_600SemiBold,
@@ -41,6 +54,8 @@ export default function RootLayout() {
   }
 
   return (
+    <>
+    <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
     <Stack
       screenOptions={{
         // Barre du haut sobre : fond crème, filet fin, titre en encre.
@@ -68,5 +83,6 @@ export default function RootLayout() {
       <Stack.Screen name="settings" options={{ title: 'Réglages' }} />
       <Stack.Screen name="legal" options={{ title: 'Confidentialité et mentions' }} />
     </Stack>
+    </>
   );
 }

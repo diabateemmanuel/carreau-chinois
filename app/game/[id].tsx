@@ -11,7 +11,7 @@ import { Confetti } from '../../src/components/Confetti';
 import { Icon } from '../../src/components/Icon';
 import { goHome } from '../../src/utils/nav';
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
-import { Board, PLAYER_COLORS } from '../../src/components/Board';
+import { Board, playerColor } from '../../src/components/Board';
 import { Mark, MARK_LABEL } from '../../src/components/Mark';
 import { MusicControls } from '../../src/components/MusicControls';
 import { VoiceBar } from '../../src/components/VoiceBar';
@@ -22,7 +22,7 @@ import { useOnlineGame } from '../../src/hooks/useOnlineGame';
 import { onPlayerJoined, onGameOver, resetGameAudio } from '../../src/audio/audioEvents';
 import { stopMusic } from '../../src/audio/backgroundMusic';
 import { loserOf, newGame, other, RULES, type Player } from '../../src/engine/game';
-import { colors, radius, fonts } from '../../src/constants/theme';
+import { radius, fonts, makeStyles, useColors } from '../../src/constants/theme';
 import { useLayout } from '../../src/hooks/useLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings } from '../../src/store/settings';
@@ -37,6 +37,8 @@ const LEVELS: Level[] = ['facile', 'moyen', 'difficile'];
 function NameField({ label, value, onChange, placeholder, mark, onSubmit }: {
   label: string; value: string; onChange: (v: string) => void; placeholder: string; mark: Player; onSubmit?: () => void;
 }) {
+  const colors = useColors();
+  const s = useS();
   return (
     <View style={s.field}>
       <Mark player={mark} size={22} />
@@ -44,7 +46,7 @@ function NameField({ label, value, onChange, placeholder, mark, onSubmit }: {
         value={value}
         onChangeText={(v: string) => onChange(v.slice(0, 16))}
         placeholder={placeholder}
-        placeholderTextColor="#B9AE9B"
+        placeholderTextColor={colors.faint}
         accessibilityLabel={label}
         maxLength={16}
         autoCorrect={false}
@@ -61,6 +63,8 @@ const MATCH_LENGTH = 10;
 type Outcome = Player | 'N';
 
 export default function Game() {
+  const s = useS();
+  const colors = useColors();
   const { id, level: lv, reprendre } = useLocalSearchParams<{ id: string; level?: string; reprendre?: string }>();
   // Un lien ne peut afficher qu'un vrai code de salle (6 caractères A-Z, 2-9) : pas de texte arbitraire.
   const rawId = String(id ?? 'local');
@@ -345,7 +349,7 @@ export default function Game() {
         <View style={s.dots}>
           {Array.from({ length: MATCH_LENGTH }, (_, i) => {
             const r = results[i];
-            const bg = r === 1 ? PLAYER_COLORS[1].fill : r === 2 ? PLAYER_COLORS[2].fill : r === 'N' ? '#B9AE9B' : 'transparent';
+            const bg = r === 1 ? colors.markX : r === 2 ? colors.markO : r === 'N' ? colors.faint : 'transparent';
             const current = !r && i === played && playing && started;
             return <View key={i} style={[s.dot, { backgroundColor: bg, borderColor: r ? bg : current ? colors.text : colors.border }]} />;
           })}
@@ -376,7 +380,7 @@ export default function Game() {
         {!matchOver && (
           <View style={s.nextPill}>
             <Text style={s.nextTxt}>Suivante</Text>
-            <Icon name="next" size={12} color={colors.text} />
+            <Icon name="next" size={12} color={colors.onHighlight} />
           </View>
         )}
       </Pressable>
@@ -431,7 +435,7 @@ export default function Game() {
         onPressPoint={press}
       />
       {celebrate && (
-        <Confetti key={gameKey} colors={[PLAYER_COLORS[state.winner as Player].fill, '#FFE066', '#E4572E', '#F2A541', '#2E86AB']} />
+        <Confetti key={gameKey} colors={[playerColor(colors, state.winner as Player), colors.highlight, colors.primary, colors.board, colors.secondary]} />
       )}
     </View>
   );
@@ -589,7 +593,7 @@ export default function Game() {
                 <Text style={[s.td, s.th]}>D</Text>
               </View>
               {([1, 2] as Player[]).map((p) => (
-                <View key={p} style={[s.tr, matchWinner === p && { backgroundColor: '#FFE9DF' }]}>
+                <View key={p} style={[s.tr, matchWinner === p && { backgroundColor: colors.activeBg }]}>
                   <View style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Mark player={p} size={20} />
                     <Text style={[s.td, { textAlign: 'left', fontFamily: fonts.heavy }]}>{names[p]}</Text>
@@ -614,7 +618,7 @@ export default function Game() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   wrap: { flex: 1, alignItems: 'center' },
   col: { flex: 1, width: '100%', gap: 10 },
   wideArea: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
@@ -632,11 +636,11 @@ const s = StyleSheet.create({
     paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 2, borderColor: 'transparent',
   },
   sideRight: { flexDirection: 'row-reverse' },
-  sideActive: { borderColor: colors.primary, backgroundColor: '#FFE9DF' },
+  sideActive: { borderColor: colors.primary, backgroundColor: colors.activeBg },
   pname: { flex: 1, minWidth: 0, fontFamily: fonts.heavy, color: colors.text },
   scoreMid: { alignItems: 'center', paddingHorizontal: 4 },
   scoreBig: { fontFamily: fonts.heavy, color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 30 },
-  scoreSep: { color: '#B9AE9B' },
+  scoreSep: { color: colors.faint },
   scoreSmall: { fontFamily: fonts.regular, fontSize: 11, color: colors.muted },
   track: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, gap: 10 },
   dots: { flexDirection: 'row', gap: 5, flexShrink: 1 },
@@ -647,26 +651,26 @@ const s = StyleSheet.create({
   hint: { textAlign: 'center', fontFamily: fonts.bold, color: colors.text },
   result: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: colors.text, borderRadius: 14, paddingVertical: 8, paddingLeft: 16, paddingRight: 8,
+    backgroundColor: colors.inverse, borderRadius: 14, paddingVertical: 8, paddingLeft: 16, paddingRight: 8,
   },
-  resultDraw: { backgroundColor: '#6B6358' },
-  resultTitle: { color: '#fff', fontSize: 17, fontFamily: fonts.heavy },
-  resultWhy: { color: '#E8DCC6', fontSize: 13, fontFamily: fonts.regular },
+  resultDraw: { backgroundColor: colors.muted },
+  resultTitle: { color: colors.onInverse, fontSize: 17, fontFamily: fonts.heavy },
+  resultWhy: { color: colors.onInverseMuted, fontSize: 13, fontFamily: fonts.regular },
   nextPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#FFE066', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12,
+    backgroundColor: colors.highlight, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12,
   },
-  nextTxt: { fontFamily: fonts.heavy, fontSize: 14, color: colors.text },
+  nextTxt: { fontFamily: fonts.heavy, fontSize: 14, color: colors.onHighlight },
   tools: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', minHeight: 40 },
   toolsSpacer: { height: 40 },
   keys: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
   onlineBox: { gap: 8 },
-  offline: { textAlign: 'center', fontSize: 13, fontFamily: fonts.bold, color: '#A93A18' },
+  offline: { textAlign: 'center', fontSize: 13, fontFamily: fonts.bold, color: colors.danger },
   // Fenêtres
-  resumeBox: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 2, borderColor: colors.text, padding: 12, gap: 6 },
+  resumeBox: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 2, borderColor: colors.text, padding: 12, gap: 6 },
   resumeTitle: { fontFamily: fonts.heavy, fontSize: 15, color: colors.text },
   resumeTxt: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  overlay: { flex: 1, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 400, maxHeight: '100%', backgroundColor: colors.bg, borderRadius: 20, padding: 22, gap: 12 },
   cardTitle: { fontSize: 24, fontFamily: fonts.heavy, textAlign: 'center', color: colors.primary },
   cardTxt: { fontFamily: fonts.regular, fontSize: 15, textAlign: 'center', color: colors.text },
@@ -674,12 +678,12 @@ const s = StyleSheet.create({
   names: { gap: 10 },
   field: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#fff', borderRadius: 12, borderWidth: 2, borderColor: colors.border, paddingHorizontal: 12,
+    backgroundColor: colors.card, borderRadius: 12, borderWidth: 2, borderColor: colors.border, paddingHorizontal: 12,
   },
   input: { flex: 1, paddingVertical: 12, fontFamily: fonts.semi, fontSize: 17, color: colors.text, minWidth: 0 },
   vs: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted, textAlign: 'center' },
-  table: { borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: '#fff' },
+  table: { borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: colors.card },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, paddingHorizontal: 12 },
   td: { flex: 1, textAlign: 'center', fontFamily: fonts.regular, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
   th: { fontSize: 13, fontFamily: fonts.heavy, color: colors.muted },
-});
+}));
