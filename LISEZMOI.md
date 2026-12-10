@@ -25,6 +25,10 @@ Après chaque partie, un bandeau montre le résultat et le score, puis la suivan
 (1,8 s après une victoire, 1,2 s après un nul ; toucher l'écran pour passer tout de suite).
 La musique continue pendant tout le match et s'arrête à la fin des 10 parties.
 
+## Réactions rapides (parties en ligne)
+8 réactions au choix (Salut !, Bien joué !, Joli coup, Je réfléchis…, Oups !, 😂, 🔥, Revanche ?), affichées en bulle
+sur la carte du joueur. Liste fixe vérifiée par le serveur, 12 par minute au maximum, effacées après 10 minutes.
+
 ## Chat vocal (parties en ligne, version navigateur)
 - Bouton micro pendant la partie : le navigateur demande l'autorisation la première fois.
 - Bouton haut-parleur : couper le son de l'adversaire chez soi. Vumètres : ton micro et la voix de l'adversaire.
@@ -77,7 +81,7 @@ Autre option : Vercel (`vercel.json` est prêt).
 
 ## Multijoueur en ligne (Supabase)
 Projet : `https://lbekkewfpdktriirloga.supabase.co` (clé publique dans `.env` et `src/services/supabase.ts`).
-1. SQL Editor, dans l'ordre : `schema.sql`, `002_parties.sql`, `003_securite.sql`, `004_regles.sql`, `005_voix.sql`, **`006_morpion.sql`** → Run.
+1. SQL Editor, dans l'ordre : `schema.sql`, `002_parties.sql`, `003_securite.sql`, `004_regles.sql`, `005_voix.sql`, `006_morpion.sql`, **`007_reactions.sql`** → Run.
 2. Authentication > Sign In / Providers : **Anonymous sign-ins** activé (jeu en invité).
 3. Créer une salle sur un appareil, rejoindre avec le code sur l'autre.
 Le serveur vérifie chaque coup. Si un joueur perd le réseau, la partie reprend à son retour.

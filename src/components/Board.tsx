@@ -107,29 +107,31 @@ export function Board({ board, ids, winLine, hint = null, last = null, turn = 1,
 /** Symbole qui apparaît avec un rebond, puis pulse s'il fait partie de la ligne gagnante. */
 function MarkView({ player, size, win }: { player: Player; size: number; win: boolean }) {
   const reduced = useReducedMotion();
-  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;     // apparition 0 -> 1
+  const beat = useRef(new Animated.Value(1)).current;                // pulsation 1 <-> 1.1
   useEffect(() => {
-    if (reduced) return;
+    if (reduced) { v.setValue(1); return; }
     const intro = Animated.spring(v, { toValue: 1, friction: 5, tension: 120, useNativeDriver: NATIVE });
-    if (!win) { intro.start(); return () => intro.stop(); }
-    const pulse = Animated.sequence([
-      intro,
-      Animated.loop(Animated.sequence([
-        Animated.timing(v, { toValue: 1.1, duration: 380, useNativeDriver: NATIVE }),
-        Animated.timing(v, { toValue: 1, duration: 380, useNativeDriver: NATIVE }),
-      ])),
-    ]);
-    pulse.start();
-    return () => pulse.stop();
-  }, [v, win, reduced]);
+    intro.start();
+    return () => intro.stop();
+  }, [v, reduced]);
+  useEffect(() => {
+    if (!win || reduced) { beat.setValue(1); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(beat, { toValue: 1.1, duration: 380, useNativeDriver: NATIVE }),
+      Animated.timing(beat, { toValue: 1, duration: 380, useNativeDriver: NATIVE }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [beat, win, reduced]);
   return (
     <Animated.View
       style={{
         transform: [
-          { scale: v },
-          { rotate: v.interpolate({ inputRange: [0, 1, 1.1], outputRange: [player === 1 ? '-45deg' : '0deg', '0deg', '0deg'] }) },
+          { scale: Animated.multiply(v, beat) },
+          { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [player === 1 ? '-45deg' : '0deg', '0deg'], extrapolate: 'clamp' }) },
         ],
-        opacity: v.interpolate({ inputRange: [0, 0.3, 1.1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+        opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
       }}
     >
       <Mark player={player} size={size} />

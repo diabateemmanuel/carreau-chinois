@@ -151,7 +151,11 @@ export async function sendVoice(roomId: string, payload: unknown): Promise<void>
   if (error) throw error;
 }
 
-export function watchVoice(roomId: string, myId: string, onSignal: (payload: unknown) => void) {
+/**
+ * Écoute les nouvelles lignes d'une table liée à la salle (signaux vocaux, réactions) :
+ * temps réel + relecture régulière de secours, sans doublons, en ignorant ses propres envois.
+ */
+function watchInserts(table: string, roomId: string, myId: string, onRow: (row: any) => void) {
   let lastId = 0;
   let live = false;
   let closed = false;
@@ -161,31 +165,78 @@ export function watchVoice(roomId: string, myId: string, onSignal: (payload: unk
     if (!row || seen.has(row.id) || row.sender === myId || row.room_id !== roomId) return;
     seen.add(row.id);
     if (row.id > lastId) lastId = row.id;
-    onSignal(row.payload);
+    onRow(row);
   };
 
-  // On ignore les signaux déjà présents (anciens appels).
+  // On ignore ce qui existait déjà avant d'arriver.
   const ready = supabase
-    .from('voice_signals').select('id').eq('room_id', roomId).order('id', { ascending: false }).limit(1)
+    .from(table).select('id').eq('room_id', roomId).order('id', { ascending: false }).limit(1)
     .then(({ data }: any) => { if (data?.[0]) lastId = data[0].id; })
     .catch(() => {});
 
-  const ch = supabase.channel(`voice-db:${roomId}:${myId.slice(0, 8)}`);
-  ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'voice_signals', filter: `room_id=eq.${roomId}` },
+  const ch = supabase.channel(`${table}:${roomId}:${myId.slice(0, 8)}`);
+  ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `room_id=eq.${roomId}` },
     (p: any) => { ready.then(() => deliver(p.new)); });
   ch.subscribe((status: string) => { live = status === 'SUBSCRIBED'; });
 
-  // Secours : on relit aussi les nouveaux signaux régulièrement (toutes les 1,2 s si le temps réel
-  // est coupé, toutes les 3,6 s sinon), au cas où un message temps réel se perdrait.
+  // Secours : toutes les 1,2 s si le temps réel est coupé, toutes les 3,6 s sinon.
   let tick = 0;
   const poll = setInterval(async () => {
     tick++;
     if (closed || (live && tick % 3 !== 0)) return;
     await ready;
     const { data } = await supabase
-      .from('voice_signals').select('*').eq('room_id', roomId).gt('id', lastId).order('id', { ascending: true }).limit(50);
+      .from(table).select('*').eq('room_id', roomId).gt('id', lastId).order('id', { ascending: true }).limit(50);
     (data ?? []).forEach(deliver);
   }, 1200);
 
   return () => { closed = true; clearInterval(poll); supabase.removeChannel(ch); };
+}
+
+export function watchVoice(roomId: string, myId: string, onSignal: (payload: unknown) => void) {
+  return watchInserts('voice_signals', roomId, myId, (row) => onSignal(row.payload));
+}
+
+// ---------------- Réactions rapides ----------------
+export const REACTIONS = [
+  { code: 'hello', text: 'Salut !' },
+  { code: 'gg', text: 'Bien joué !' },
+  { code: 'nice', text: 'Joli coup' },
+  { code: 'think', text: 'Je réfléchis…' },
+  { code: 'oops', text: 'Oups !' },
+  { code: 'laugh', text: '😂' },
+  { code: 'fire', text: '🔥' },
+  { code: 'again', text: 'Revanche ?' },
+] as const;
+export type ReactionCode = (typeof REACTIONS)[number]['code'];
+export const reactionText = (code: string) => REACTIONS.find((r) => r.code === code)?.text ?? null;
+
+export async function sendReaction(roomId: string, code: ReactionCode): Promise<void> {
+  const { error } = await supabase.rpc('send_reaction', { p_room: roomId, p_code: code });
+  if (error) throw error;
+}
+
+export function watchReactions(roomId: string, myId: string, onReaction: (code: string) => void) {
+  return watchInserts('reactions', roomId, myId, (row) => { if (reactionText(row.code)) onReaction(row.code); });
+}
+
+// ---------------- Noms des joueurs en ligne ----------------
+/** Nettoie un nom : espaces, caractères invisibles, longueur (2 à 16 caractères). */
+export function cleanName(raw: string): string {
+  return raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+}
+
+/** Enregistre ton nom pour que l'adversaire le voie. */
+export async function setMyName(name: string): Promise<void> {
+  const n = cleanName(name);
+  if (n.length < 2) return;
+  const uid = await ensureSession();
+  const { error } = await supabase.from('profiles').upsert({ id: uid, username: n });
+  if (error) throw error;
+}
+
+/** Nom choisi par un joueur (ou null s'il n'en a pas). */
+export async function getName(userId: string): Promise<string | null> {
+  const { data } = await supabase.from('profiles').select('username').eq('id', userId).maybeSingle();
+  return (data as any)?.username ?? null;
 }

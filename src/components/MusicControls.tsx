@@ -32,19 +32,24 @@ function Equalizer({ playing }: { playing: boolean }) {
   );
 }
 
-export function MusicControls() {
+/** compact : sans le réglage du volume (téléphone, sous la grille). */
+export function MusicControls({ compact = false }: { compact?: boolean }) {
   const m = useMusic();
 
   return (
-    <View style={s.bar}>
+    <View style={[s.bar, compact && s.compact]}>
       <Equalizer playing={m.playing} />
       <View style={s.info}>
         <Text style={s.title} numberOfLines={1}>{m.current ? m.current.title : 'Musique'}</Text>
         <Text style={s.sub}>{m.current ? m.current.artist : m.enabled ? 'À l’arrêt' : 'Coupée'}</Text>
       </View>
-      <Btn icon="minus" onPress={() => updateSettings({ musicVolume: m.volume - 0.1 })} label="Baisser le volume" />
-      <Text style={s.vol}>{Math.round(m.volume * 100)}</Text>
-      <Btn icon="plus" onPress={() => updateSettings({ musicVolume: m.volume + 0.1 })} label="Monter le volume" />
+      {!compact && (
+        <>
+          <Btn icon="minus" onPress={() => updateSettings({ musicVolume: m.volume - 0.1 })} label="Baisser le volume" />
+          <Text style={s.vol}>{Math.round(m.volume * 100)}</Text>
+          <Btn icon="plus" onPress={() => updateSettings({ musicVolume: m.volume + 0.1 })} label="Monter le volume" />
+        </>
+      )}
       <Btn icon={m.playing ? 'pause' : 'play'} onPress={togglePlayPause} label={m.playing ? 'Pause' : 'Lecture'} main />
       <Btn icon="next" onPress={next} label="Titre suivant" />
     </View>
@@ -72,6 +77,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.card, borderRadius: radius, paddingVertical: 8, paddingHorizontal: 12,
     borderWidth: 1, borderColor: colors.border,
   },
+  compact: { paddingVertical: 5, paddingHorizontal: 10, backgroundColor: 'transparent', borderColor: 'transparent' },
   info: { flex: 1, marginRight: 4 },
   title: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
   sub: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },

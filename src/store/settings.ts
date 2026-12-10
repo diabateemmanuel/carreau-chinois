@@ -13,6 +13,7 @@ export type Settings = {
   haptics: boolean;
   name1: string;
   name2: string;
+  myName: string; // ton nom contre l'ordi et en ligne
 };
 
 const KEY = 'cc.settings.v1';
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   name1: 'Joueur X',
   name2: 'Joueur O',
+  myName: '',
 };
 
 let current: Settings = DEFAULT_SETTINGS;
@@ -54,6 +56,7 @@ function sanitize(s: any): Settings {
     // Anciens noms par défaut (version à pions) remplacés par les nouveaux.
     name1: s?.name1 === 'Noir' ? d.name1 : name(s?.name1, d.name1),
     name2: s?.name2 === 'Bois' ? d.name2 : name(s?.name2, d.name2),
+    myName: name(s?.myName, d.myName),
   };
 }
 

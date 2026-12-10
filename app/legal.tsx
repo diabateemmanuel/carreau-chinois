@@ -49,6 +49,7 @@ export default function Legal() {
 
       <Section title="Parties en ligne">
         <P>Pour jouer en ligne, le jeu te connecte en invité, sans nom, sans e-mail et sans mot de passe. Le serveur conserve un identifiant d’invité, le code de la salle, les coups joués et les résultats, pour faire fonctionner la partie et empêcher la triche.</P>
+        <P>Les réactions rapides sont choisies dans une liste fixe (aucun message libre) et effacées au bout de 10 minutes.</P>
         <P>Ces données sont hébergées par Supabase. Les salles abandonnées sont supprimées automatiquement après 2 heures, et les salles inactives après 7 jours.</P>
       </Section>
 

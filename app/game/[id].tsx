@@ -2,7 +2,9 @@
 // id "local" = 2 joueurs sur le même appareil, id "ai" = contre l'ordinateur (?level=facile|moyen|difficile).
 // Tout autre id = code d'une salle en ligne (Supabase, temps réel).
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, Platform, TextInput, ScrollView } from 'react-native';
+import { updateSettings } from '../../src/store/settings';
+import { cleanName, setMyName } from '../../src/services/online';
 import { FadeIn } from '../../src/components/FadeIn';
 import { Pulse } from '../../src/components/Pulse';
 import { Confetti } from '../../src/components/Confetti';
@@ -13,6 +15,7 @@ import { Board, PLAYER_COLORS } from '../../src/components/Board';
 import { Mark, MARK_LABEL } from '../../src/components/Mark';
 import { MusicControls } from '../../src/components/MusicControls';
 import { VoiceBar } from '../../src/components/VoiceBar';
+import { ReactionBar, Bubble } from '../../src/components/Reactions';
 import { Btn } from '../../src/components/Btn';
 import { useLocalGame } from '../../src/hooks/useLocalGame';
 import { useOnlineGame } from '../../src/hooks/useOnlineGame';
@@ -28,6 +31,29 @@ import type { Level } from '../../src/engine/ai';
 
 const LEVELS: Level[] = ['facile', 'moyen', 'difficile'];
 
+/** Champ de nom avec le symbole du joueur. */
+function NameField({ label, value, onChange, placeholder, mark, onSubmit }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder: string; mark: Player; onSubmit?: () => void;
+}) {
+  return (
+    <View style={s.field}>
+      <Mark player={mark} size={22} />
+      <TextInput
+        value={value}
+        onChangeText={(v: string) => onChange(v.slice(0, 16))}
+        placeholder={placeholder}
+        placeholderTextColor="#B9AE9B"
+        accessibilityLabel={label}
+        maxLength={16}
+        autoCorrect={false}
+        returnKeyType={onSubmit ? 'go' : 'next'}
+        onSubmitEditing={onSubmit}
+        style={s.input}
+      />
+    </View>
+  );
+}
+
 /** Nombre de parties dans un match. */
 const MATCH_LENGTH = 10;
 type Outcome = Player | 'N';
@@ -42,11 +68,27 @@ export default function Game() {
   const online = useOnlineGame(isOnline ? roomId : null);
   // Joueur qui tient cet appareil (null en partie à deux sur le même appareil).
   const myPlayer: Player | null = isAI ? 1 : isOnline ? online.me : null;
+  const me = settings.myName.trim() || 'Toi';
+  const them = online.opponentName || 'Adversaire';
   const names: Record<Player, string> = isAI
-    ? { 1: 'Toi', 2: `Ordi (${level})` }
+    ? { 1: me, 2: `Ordi (${level})` }
     : isOnline
-      ? (online.me === 1 ? { 1: 'Toi', 2: 'Adversaire' } : { 1: 'Adversaire', 2: 'Toi' })
+      ? (online.me === 1 ? { 1: me, 2: them } : { 1: them, 2: me })
       : { 1: settings.name1.trim() || 'Joueur X', 2: settings.name2.trim() || 'Joueur O' };
+
+  // Noms saisis avant chaque match (pré-remplis avec les derniers utilisés).
+  const [nameX, setNameX] = useState(settings.name1 === 'Joueur X' ? '' : settings.name1);
+  const [nameO, setNameO] = useState(settings.name2 === 'Joueur O' ? '' : settings.name2);
+  const [myNameInput, setMyNameInput] = useState(settings.myName);
+  const saveNames = () => {
+    if (isAI || isOnline) {
+      const n = cleanName(myNameInput);
+      updateSettings({ myName: n });
+      if (isOnline && n.length >= 2) setMyName(n).catch(() => {});
+    } else {
+      updateSettings({ name1: cleanName(nameX) || 'Joueur X', name2: cleanName(nameO) || 'Joueur O' });
+    }
+  };
   const { wide, small, k, width } = useLayout();
   const insets = useSafeAreaInsets();
   const [round, setRound] = useState(1);
@@ -152,6 +194,8 @@ export default function Game() {
   }, [state, gameKey]);
 
   const start = () => {
+    if (isOnline && !online.ready) return;
+    saveNames();
     setStarted(true);
     if (isOnline) online.voice.unlock(); // appui = autorisation de jouer la voix de l'adversaire (iPhone)
     onPlayerJoined(gameKey); // son d'arrivée + musique (lancés par un appui : OK sur le Web)
@@ -171,7 +215,8 @@ export default function Game() {
 
   const newMatch = () => {
     if (!isOnline) setResults([]);
-    nextGame(true); // en ligne : la 11e partie ouvre un nouveau match
+    nextGame(false); // en ligne : la 11e partie ouvre un nouveau match
+    setStarted(false); // on redemande les noms avant le nouveau match
   };
 
   const matchWinner: Player | null = wins(1) > wins(2) ? 1 : wins(2) > wins(1) ? 2 : null;
@@ -207,126 +252,156 @@ export default function Game() {
     : state.reason === 'max-moves' ? `${RULES.maxMovesBeforeDraw} déplacements sans vainqueur.`
     : '';
 
-  const panel = (
-    <>
-      <View style={s.progress}>
-        <Text style={s.progressTxt}>Partie {Math.min(played + (state.status === 'playing' ? 1 : 0), MATCH_LENGTH)}/{MATCH_LENGTH}</Text>
+  const playing = state.status === 'playing';
+  const gameNo = Math.min(played + (playing ? 1 : 0), MATCH_LENGTH);
+
+  // Tableau des scores : les 2 joueurs de part et d'autre du score, la progression du match dessous.
+  const side = (p: Player) => {
+    const active = started && playing && state.turn === p;
+    return (
+      <Pulse key={p} on={active} amount={0.02} style={[s.side, p === 2 && s.sideRight, active && s.sideActive]}>
+        <Mark player={p} size={small ? 20 : 24} />
+        <Text style={[s.pname, { fontSize: 15 * k }, p === 2 && { textAlign: 'right' }]} numberOfLines={1}>{names[p]}</Text>
+        {isOnline && (
+          <Bubble reaction={p === online.me ? online.reactions.mine : online.reactions.theirs} align={p === 1 ? 'left' : 'right'} />
+        )}
+      </Pulse>
+    );
+  };
+  const scoreboard = (
+    <View style={s.board}>
+      <View style={s.scoreRow}>
+        {side(1)}
+        <View style={s.scoreMid} accessibilityLabel={`Score ${wins(1)} à ${wins(2)}, ${draws} nul${draws > 1 ? 's' : ''}`}>
+          <Text style={[s.scoreBig, { fontSize: 26 * k }]}>{wins(1)}<Text style={s.scoreSep}>{' – '}</Text>{wins(2)}</Text>
+          <Text style={s.scoreSmall}>{draws} nul{draws > 1 ? 's' : ''}</Text>
+        </View>
+        {side(2)}
+      </View>
+      <View style={s.track}>
         <View style={s.dots}>
           {Array.from({ length: MATCH_LENGTH }, (_, i) => {
             const r = results[i];
             const bg = r === 1 ? PLAYER_COLORS[1].fill : r === 2 ? PLAYER_COLORS[2].fill : r === 'N' ? '#B9AE9B' : 'transparent';
-            const bd = r === 2 ? PLAYER_COLORS[2].border : r ? bg : colors.border;
-            return <View key={i} style={[s.dot, { backgroundColor: bg, borderColor: bd }]} />;
+            const current = !r && i === played && playing && started;
+            return <View key={i} style={[s.dot, { backgroundColor: bg, borderColor: r ? bg : current ? colors.text : colors.border }]} />;
           })}
         </View>
+        <Text style={s.progressTxt}>Partie {gameNo} sur {MATCH_LENGTH}</Text>
       </View>
-      <View style={[s.players, wide && { flexDirection: 'column' }]}>
-        {([1, 2] as Player[]).map((p) => (
-          <Pulse
-            key={p}
-            on={started && state.turn === p && state.status === 'playing'}
-            amount={0.025}
-            style={[s.player, small && { padding: 7 }, state.turn === p && state.status === 'playing' && s.active]}
-          >
-            <View style={s.chip}><Mark player={p} size={26} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[s.pname, { fontSize: 15 * k }]} numberOfLines={1}>{names[p]}</Text>
-              <Text style={s.pinfo} numberOfLines={1}>{wins(p)} V   {draws} N   {losses(p)} D</Text>
-            </View>
-          </Pulse>
-        ))}
-      </View>
-
-      <FadeIn key={state.status === 'playing' ? hintTxt : resultTitle} duration={200} from={6} scale={1}>
-        <Text style={[s.hint, { fontSize: 16 * k }, wide && { textAlign: 'left' }]}>
-          {state.status === 'playing' ? hintTxt : resultTitle}
-        </Text>
-      </FadeIn>
-
-      {isOnline && started && online.ready && (
-        <VoiceBar {...online.voice} opponentOnline={online.opponentOnline} />
-      )}
-
-      {isOnline && started && online.ready && !online.opponentOnline && (
-        <Text style={s.offline}>Adversaire déconnecté, la partie reprendra à son retour.</Text>
-      )}
-
-      {!isOnline && started && state.status === 'playing' && (
-        <View style={[s.tools, wide && { justifyContent: 'flex-start' }]}>
-          <Btn
-            title="Annuler"
-            size="sm"
-            variant="outline"
-            icon={<Icon name="undo" size={16} color={colors.text} />}
-            disabled={!canUndo}
-            onPress={undo}
-          />
-          {isAI && (
-            <Btn
-              title="Indice"
-              size="sm"
-              variant="outline"
-              icon={<Icon name="bulb" size={16} color={colors.text} />}
-              disabled={!humanTurn}
-              onPress={showHint}
-            />
-          )}
-          {Platform.OS === 'web' && wide && <Text style={s.keys}>Clavier : touches 1 à 9</Text>}
-        </View>
-      )}
-    </>
+    </View>
   );
+
+  // Ligne d'état : à qui de jouer, ou résultat de la partie (sans jamais couvrir la grille).
+  const status = playing ? (
+    <FadeIn key={hintTxt} duration={200} from={6} scale={1} style={s.status}>
+      <Text style={[s.hint, { fontSize: 17 * k }, wide && { textAlign: 'left' }]}>{hintTxt}</Text>
+    </FadeIn>
+  ) : (
+    <FadeIn key={`r-${gameKey}`} duration={220} from={8} scale={0.98} style={s.status}>
+      <Pressable
+        onPress={matchOver ? undefined : () => nextGame(false)}
+        disabled={matchOver}
+        accessibilityRole="button"
+        accessibilityLabel={`${resultTitle}. Partie suivante`}
+        style={(st: any) => [s.result, state.status === 'draw' && s.resultDraw, st.pressed && { opacity: 0.85 }]}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.resultTitle} numberOfLines={1}>{resultTitle}</Text>
+          <Text style={s.resultWhy} numberOfLines={1}>{resultWhy}</Text>
+        </View>
+        {!matchOver && (
+          <View style={s.nextPill}>
+            <Text style={s.nextTxt}>Suivante</Text>
+            <Icon name="next" size={12} color={colors.text} />
+          </View>
+        )}
+      </Pressable>
+    </FadeIn>
+  );
+
+  const tools = !isOnline && started && playing ? (
+    <View style={[s.tools, wide && { justifyContent: 'flex-start' }]}>
+      <Btn title="Annuler" size="sm" variant="outline" icon={<Icon name="undo" size={16} color={colors.text} />} disabled={!canUndo} onPress={undo} />
+      {isAI && (
+        <Btn title="Indice" size="sm" variant="outline" icon={<Icon name="bulb" size={16} color={colors.text} />} disabled={!humanTurn} onPress={showHint} />
+      )}
+      {Platform.OS === 'web' && wide && <Text style={s.keys}>Clavier : touches 1 à 9</Text>}
+    </View>
+  ) : !isOnline && !wide ? <View style={s.toolsSpacer} /> : null;
+
+  const onlineBox = isOnline && started && online.ready ? (
+    <View style={s.onlineBox}>
+      <VoiceBar {...online.voice} opponentOnline={online.opponentOnline} />
+      <ReactionBar onSend={online.reactions.send} />
+      {!online.opponentOnline && <Text style={s.offline}>Adversaire déconnecté, la partie reprendra à son retour.</Text>}
+    </View>
+  ) : null;
 
   const celebrate = started && state.status === 'won' && (!myPlayer || state.winner === myPlayer);
   const board = (
     <View style={{ flex: 1 }}>
-    <Board
-      ids={ids}
-      last={last}
-      hint={hint}
-      turn={state.turn}
-      board={state.board}
-      selected={selected}
-      targets={targets}
-      winLine={state.winLine}
-      disabled={!started || state.status !== 'playing' || !humanTurn}
-      onPressPoint={press}
-    />
+      <Board
+        ids={ids}
+        last={last}
+        hint={hint}
+        turn={state.turn}
+        board={state.board}
+        selected={selected}
+        targets={targets}
+        winLine={state.winLine}
+        disabled={!started || !playing || !humanTurn}
+        onPressPoint={press}
+      />
       {celebrate && (
-        <Confetti
-          key={gameKey}
-          colors={[PLAYER_COLORS[state.winner as Player].fill, '#FFE066', '#E4572E', '#F2A541', '#2E86AB']}
-        />
+        <Confetti key={gameKey} colors={[PLAYER_COLORS[state.winner as Player].fill, '#FFE066', '#E4572E', '#F2A541', '#2E86AB']} />
       )}
     </View>
   );
+
+  // Grand écran : la grille prend toute la hauteur disponible, le panneau a la même hauteur.
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const PANEL = 360;
+  const GAP = 40;
+  const boardSize = Math.max(0, Math.floor(Math.min(area.h, area.w - PANEL - GAP, 660)));
 
   return (
     <View
       style={[
         s.wrap,
-        { padding: small ? 8 : 12, paddingBottom: Math.max(insets.bottom, small ? 8 : 12),
-          paddingLeft: Math.max(insets.left, small ? 8 : 12), paddingRight: Math.max(insets.right, small ? 8 : 12) },
+        { paddingTop: small ? 8 : wide ? 24 : 12, paddingBottom: Math.max(insets.bottom, small ? 6 : wide ? 24 : 10),
+          paddingLeft: Math.max(insets.left, small ? 10 : wide ? 32 : 14), paddingRight: Math.max(insets.right, small ? 10 : wide ? 32 : 14) },
       ]}
     >
       <Stack.Screen
         options={{ title: isAI ? `Contre l’ordi (${level})` : isOnline ? `Salle ${roomId}` : 'Partie à deux' }}
       />
       {wide ? (
-        // Paysage / tablette / ordinateur : plateau à gauche, infos à droite.
-        <View style={s.row}>
-          <View style={s.boardArea}>{board}</View>
-          <View style={[s.side, { width: Math.min(340, width * 0.36) }]}>
-            <MusicControls />
-            {panel}
-          </View>
+        // Ordinateur / tablette / paysage : grille à gauche, panneau à droite, les deux de même hauteur.
+        <View style={s.wideArea} onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+          {boardSize > 0 && (
+            <View style={s.row}>
+              <View style={{ width: boardSize, height: boardSize }}>{board}</View>
+              <ScrollView style={{ width: PANEL, height: boardSize, flexGrow: 0 }} contentContainerStyle={s.panel} showsVerticalScrollIndicator={false}>
+                {scoreboard}
+                {status}
+                {tools}
+                {onlineBox}
+                <View style={{ flex: 1, minHeight: 12 }} />
+                <MusicControls />
+              </ScrollView>
+            </View>
+          )}
         </View>
       ) : (
-        // Portrait : tout en colonne, le plateau prend la place restante.
-        <View style={[s.col, { maxWidth: 560 }]}>
-          <MusicControls />
-          {panel}
+        // Téléphone : scores, état, grille au centre, actions et musique en bas.
+        <View style={[s.col, { maxWidth: 520 }]}>
+          {scoreboard}
+          {status}
           <View style={s.boardArea}>{board}</View>
+          {tools}
+          {onlineBox}
+          <MusicControls compact />
         </View>
       )}
 
@@ -349,6 +424,20 @@ export default function Game() {
                       ? `Ton adversaire est là. Tu joues les ${MARK_LABEL[online.me]}.`
                       : 'Chacun place son symbole à son tour. Trois X ou trois O alignés, c’est gagné. Grille pleine sans ligne : match nul.'}
                 </Text>
+                {/* Noms des participants */}
+                <View style={s.names}>
+                  {isAI || isOnline ? (
+                    <NameField label="Ton nom" value={myNameInput} onChange={setMyNameInput} placeholder="Toi" mark={isOnline ? online.me : 1} onSubmit={start} />
+                  ) : (
+                    <>
+                      <NameField label="Joueur X" value={nameX} onChange={setNameX} placeholder="Joueur X" mark={1} />
+                      <NameField label="Joueur O" value={nameO} onChange={setNameO} placeholder="Joueur O" mark={2} onSubmit={start} />
+                    </>
+                  )}
+                  {isOnline && online.ready && (
+                    <Text style={s.vs}>contre {online.opponentName || 'ton adversaire'}</Text>
+                  )}
+                </View>
                 <Btn title="Commencer" disabled={isOnline && !online.ready} onPress={start} />
                 <Btn
                   title="Accueil"
@@ -362,20 +451,6 @@ export default function Game() {
           </View>
         </View>
       </Modal>
-
-      {/* Résultat */}
-      {/* Match nul : bandeau, puis partie suivante automatiquement */}
-      {/* Fin d'une partie (hors dernière du match) : bandeau court, la suivante démarre toute seule */}
-      {started && state.status !== 'playing' && !matchOver && (
-        <Pressable style={s.drawWrap} onPress={() => nextGame(false)} accessibilityLabel="Partie suivante">
-          <FadeIn style={s.drawBox}>
-            <Text style={s.drawTitle}>{resultTitle}</Text>
-            <Text style={s.drawTxt}>{resultWhy}</Text>
-            <Text style={s.drawScore}>{wins(1)} – {wins(2)}, partie {played} sur {MATCH_LENGTH}</Text>
-            <Text style={s.drawSkip}>{Platform.OS === 'web' ? 'Clique pour continuer' : 'Touche pour continuer'}</Text>
-          </FadeIn>
-        </Pressable>
-      )}
 
       {/* Confirmation pour quitter */}
       <Modal transparent visible={!!leaveAction} animationType="fade" supportedOrientations={['portrait', 'landscape']}>
@@ -435,46 +510,66 @@ export default function Game() {
 const s = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center' },
   col: { flex: 1, width: '100%', gap: 10 },
-  row: { flex: 1, width: '100%', maxWidth: 1200, flexDirection: 'row', gap: 20, alignItems: 'stretch' },
-  boardArea: { flex: 1, minHeight: 200, maxHeight: 720 },
-  side: { justifyContent: 'center', gap: 12 },
-  players: { flexDirection: 'row', gap: 10 },
-  player: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10,
-    backgroundColor: colors.card, borderRadius: radius, borderWidth: 2, borderColor: colors.border,
+  wideArea: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: 40, alignItems: 'flex-start' },
+  boardArea: { flex: 1, minHeight: 180 },
+  panel: { flexGrow: 1, gap: 14 },
+  // Tableau des scores
+  board: {
+    backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: 8, paddingTop: 8, paddingBottom: 10, gap: 8,
   },
-  active: { borderColor: colors.primary, backgroundColor: '#FFE9DF' },
-  chip: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#FFF7E8', alignItems: 'center', justifyContent: 'center' },
-  pname: { fontFamily: fonts.heavy, color: colors.text },
-  pinfo: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
-  hint: { textAlign: 'center', fontSize: 16, fontFamily: fonts.bold, color: colors.text },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  side: {
+    flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 2, borderColor: 'transparent',
+  },
+  sideRight: { flexDirection: 'row-reverse' },
+  sideActive: { borderColor: colors.primary, backgroundColor: '#FFE9DF' },
+  pname: { flex: 1, minWidth: 0, fontFamily: fonts.heavy, color: colors.text },
+  scoreMid: { alignItems: 'center', paddingHorizontal: 4 },
+  scoreBig: { fontFamily: fonts.heavy, color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 30 },
+  scoreSep: { color: '#B9AE9B' },
+  scoreSmall: { fontFamily: fonts.regular, fontSize: 11, color: colors.muted },
+  track: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, gap: 10 },
+  dots: { flexDirection: 'row', gap: 5, flexShrink: 1 },
+  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+  progressTxt: { fontSize: 12, fontFamily: fonts.semi, color: colors.muted },
+  // Ligne d'état / résultat
+  status: { minHeight: 52, justifyContent: 'center' },
+  hint: { textAlign: 'center', fontFamily: fonts.bold, color: colors.text },
+  result: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: colors.text, borderRadius: 14, paddingVertical: 8, paddingLeft: 16, paddingRight: 8,
+  },
+  resultDraw: { backgroundColor: '#6B6358' },
+  resultTitle: { color: '#fff', fontSize: 17, fontFamily: fonts.heavy },
+  resultWhy: { color: '#E8DCC6', fontSize: 13, fontFamily: fonts.regular },
+  nextPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#FFE066', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12,
+  },
+  nextTxt: { fontFamily: fonts.heavy, fontSize: 14, color: colors.text },
+  tools: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', minHeight: 40 },
+  toolsSpacer: { height: 40 },
+  keys: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  onlineBox: { gap: 8 },
+  offline: { textAlign: 'center', fontSize: 13, fontFamily: fonts.bold, color: '#A93A18' },
+  // Fenêtres
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 400, maxHeight: '100%', backgroundColor: colors.bg, borderRadius: 20, padding: 22, gap: 12 },
   cardTitle: { fontSize: 24, fontFamily: fonts.heavy, textAlign: 'center', color: colors.primary },
   cardTxt: { fontFamily: fonts.regular, fontSize: 15, textAlign: 'center', color: colors.text },
-  drawWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  drawBox: {
-    backgroundColor: 'rgba(29,29,31,0.92)', paddingVertical: 16, paddingHorizontal: 22,
-    borderRadius: 16, maxWidth: 360, gap: 4,
-  },
-  drawTitle: { color: '#fff', fontSize: 22, fontFamily: fonts.heavy, textAlign: 'center' },
-  drawScore: { color: '#FFE066', fontSize: 15, fontFamily: fonts.heavy, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
-  drawSkip: { color: '#B9AE9B', fontFamily: fonts.regular, fontSize: 12, textAlign: 'center', marginTop: 2 },
-  drawTxt: { color: '#E8DCC6', fontFamily: fonts.regular, fontSize: 15, textAlign: 'center' },
-  offline: { textAlign: 'center', fontSize: 13, fontFamily: fonts.bold, color: '#A93A18' },
-  tools: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
-  keys: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
-  stock: { flexDirection: 'row', gap: 3, marginLeft: 6 },
-  nameRow: { flexDirection: 'row', alignItems: 'center' },
-  stockDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   cardSub: { fontSize: 13, textAlign: 'center', color: colors.muted, fontFamily: fonts.semi },
-  progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  progressTxt: { fontSize: 13, fontFamily: fonts.bold, color: colors.muted },
-  dots: { flexDirection: 'row', gap: 5, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
+  names: { gap: 10 },
+  field: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#fff', borderRadius: 12, borderWidth: 2, borderColor: colors.border, paddingHorizontal: 12,
+  },
+  input: { flex: 1, paddingVertical: 12, fontFamily: fonts.semi, fontSize: 17, color: colors.text, minWidth: 0 },
+  vs: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted, textAlign: 'center' },
   table: { borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: '#fff' },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, paddingHorizontal: 12 },
   td: { flex: 1, textAlign: 'center', fontFamily: fonts.regular, fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
   th: { fontSize: 13, fontFamily: fonts.heavy, color: colors.muted },
-  score: { fontSize: 34, fontFamily: fonts.heavy, textAlign: 'center', color: colors.text, fontVariant: ['tabular-nums'] },
 });

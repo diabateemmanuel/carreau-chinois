@@ -13,8 +13,8 @@ $csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "connect-src 'self' https://$supabase wss://$supabase https://*.metered.live https://*.metered.ca; worker-src 'self' blob:; " +
        "manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
 
-$title = "Carreau Chinois - jeu de stratégie à trois pions"
-$desc  = "Aligne tes trois pions avant l'autre. Joue à deux sur le même écran, contre l'ordinateur ou en ligne avec un ami, gratuitement dans ton navigateur."
+$title = "Carreau Chinois - le morpion à deux, contre l'ordi ou en ligne"
+$desc  = "Trois X ou trois O alignés, et c'est gagné. Joue au morpion à deux sur le même écran, contre l'ordinateur ou en ligne avec un ami, gratuitement dans ton navigateur."
 
 $head = @"
 <meta http-equiv="Content-Security-Policy" content="$csp" />
